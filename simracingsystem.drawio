@@ -1,0 +1,60 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="Trang-1" id="izoCdqT0taxbknRq80F8">
+    <mxGraphModel dx="1342" dy="1708" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="R-RHAOXRXOSNonxbMkWs-6" edge="1" parent="1" source="R-RHAOXRXOSNonxbMkWs-1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="R-RHAOXRXOSNonxbMkWs-5">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="190" y="70" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R-RHAOXRXOSNonxbMkWs-1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Bàn đạp ga&amp;nbsp;&lt;br&gt;3 biến trở" vertex="1">
+          <mxGeometry height="60" width="120" x="120" y="225" as="geometry" />
+        </mxCell>
+        <mxCell id="R-RHAOXRXOSNonxbMkWs-8" edge="1" parent="1" source="R-RHAOXRXOSNonxbMkWs-2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="R-RHAOXRXOSNonxbMkWs-5">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="840" y="70" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R-RHAOXRXOSNonxbMkWs-2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;" value="vô lăng&amp;nbsp;&lt;br&gt;1 E38S6G5-600B-G24N&lt;br&gt;1 RS775&lt;br&gt;1 XL_42T&lt;div&gt;1 Pulley XL 10 teeth&lt;div&gt;2&amp;nbsp;Vòng bi 6005&lt;/div&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="130" width="245" x="720" y="190" as="geometry" />
+        </mxCell>
+        <mxCell id="R-RHAOXRXOSNonxbMkWs-7" edge="1" parent="1" source="R-RHAOXRXOSNonxbMkWs-3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" target="R-RHAOXRXOSNonxbMkWs-5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="R-RHAOXRXOSNonxbMkWs-3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;" value="&lt;div&gt;Cần số&lt;/div&gt;6 BULONG LỤC GIÁC CHÌM M5X20&lt;br&gt;6 CÔNG TẮC HÀNH TRÌNH&lt;br&gt;6 VÒNG BI 605" vertex="1">
+          <mxGeometry height="130" width="220" x="420" y="190" as="geometry" />
+        </mxCell>
+        <mxCell id="R-RHAOXRXOSNonxbMkWs-13" edge="1" parent="1" source="R-RHAOXRXOSNonxbMkWs-5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="R-RHAOXRXOSNonxbMkWs-12">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="R-RHAOXRXOSNonxbMkWs-5" parent="1" style="rounded=1;whiteSpace=wrap;html=1;" value="mainboard" vertex="1">
+          <mxGeometry height="60" width="120" x="470" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="R-RHAOXRXOSNonxbMkWs-9" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="1 dây nhiều lõi" vertex="1">
+          <mxGeometry height="30" width="110" x="260" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="R-RHAOXRXOSNonxbMkWs-11" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="1 dây nhiều lõi" vertex="1">
+          <mxGeometry height="30" width="110" x="670" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="R-RHAOXRXOSNonxbMkWs-14" edge="1" parent="1" source="R-RHAOXRXOSNonxbMkWs-12" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="R-RHAOXRXOSNonxbMkWs-5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="R-RHAOXRXOSNonxbMkWs-12" parent="1" style="rounded=1;whiteSpace=wrap;html=1;" value="Laptop&lt;br&gt;&amp;nbsp;soft-ware&amp;nbsp;&lt;br&gt;app with core (game and handle with mainboard)" vertex="1">
+          <mxGeometry height="120" width="245" x="425" y="-210" as="geometry" />
+        </mxCell>
+        <mxCell id="R-RHAOXRXOSNonxbMkWs-16" edge="1" parent="1" source="R-RHAOXRXOSNonxbMkWs-15" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="R-RHAOXRXOSNonxbMkWs-5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="R-RHAOXRXOSNonxbMkWs-15" parent="1" style="rounded=1;whiteSpace=wrap;html=1;" value="Control box&amp;nbsp;&lt;br&gt;button,led" vertex="1">
+          <mxGeometry height="60" width="145" x="280" y="-20" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

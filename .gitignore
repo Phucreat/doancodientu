@@ -1,0 +1,95 @@
+# ==============================================================================
+# SIMRACING PRO 3D - .GITIGNORE CONFIGURATION
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 1. GODOT ENGINE 4.x CACHE & EXPORT
+# ------------------------------------------------------------------------------
+# Bộ nhớ cache nạp tài nguyên tự sinh của Godot 4 (tự tạo lại khi mở dự án)
+.godot/
+*/.godot/
+*.translation
+
+# ------------------------------------------------------------------------------
+# 2. BUILD OUTPUTS & BINARY FILES
+# ------------------------------------------------------------------------------
+# Thư mục xuất bản game và các file thực thi / gói tài nguyên
+build/
+dist/
+bin/
+temp_build/
+*.pck
+*.exe
+*.dll
+*.so
+*.dylib
+*.spec
+
+# File chạy của Godot engine trong thư mục tools (nặng ~130MB, vượt trần GitHub)
+tools/*.exe
+
+# ------------------------------------------------------------------------------
+# 3. VIDEO, MEDIA NẶNG & SCREENSHOT TEST (> 100MB vượt giới hạn GitHub)
+# ------------------------------------------------------------------------------
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.wmv
+Test.mp4
+# Ảnh chụp màn hình kiểm thử tự động
+screenshot_*.png
+*.tmp.png
+
+# ------------------------------------------------------------------------------
+# 4. FILE NÉN CAD & CƠ KHÍ NẶNG (> 50MB)
+# ------------------------------------------------------------------------------
+mechanical/*.zip
+mechanical/*.7z
+mechanical/*.rar
+mechanical/*.tar*
+
+# ------------------------------------------------------------------------------
+# 5. PYTHON CACHE & MÔI TRƯỜNG ẢO
+# ------------------------------------------------------------------------------
+__pycache__/
+*/__pycache__/
+*.py[cod]
+*$py.class
+*.pyc
+.venv/
+venv/
+env/
+ENV/
+.pytest_cache/
+*.egg-info/
+.mypy_cache/
+
+# ------------------------------------------------------------------------------
+# 6. IDE, EDITOR & HỆ ĐIỀU HÀNH
+# ------------------------------------------------------------------------------
+.vscode/
+.idea/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Windows OS metadata
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+
+# ------------------------------------------------------------------------------
+# 7. LOGS & FILE TẠM THỜI
+# ------------------------------------------------------------------------------
+*.log
+*.tmp
+*.bak
+*.swp
+*~
+crash_dump*

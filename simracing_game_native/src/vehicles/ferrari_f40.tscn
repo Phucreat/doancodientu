@@ -1,0 +1,94 @@
+[gd_scene load_steps=8 format=3 uid="uid://b2k8f40manual"]
+
+[ext_resource type="Script" path="res://src/vehicles/car_base.gd" id="1_car"]
+[ext_resource type="PackedScene" path="res://assets/models/ferrari_f40.glb" id="2_model"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_chassis"]
+size = Vector3(1.95, 1.10, 4.35)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_tire"]
+top_radius = 0.33
+bottom_radius = 0.33
+height = 0.28
+radial_segments = 24
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_tire"]
+albedo_color = Color(0.12, 0.13, 0.15, 1)
+roughness = 0.9
+
+[node name="FerrariF40" type="VehicleBody3D"]
+mass = 1250.0
+center_of_mass_mode = 1
+center_of_mass = Vector3(0, -0.15, 0)
+script = ExtResource("1_car")
+car_name = "Ferrari F40 (5-Speed Manual)"
+max_engine_torque = 577.0
+idle_rpm = 950.0
+redline_rpm = 8200.0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.65, 0)
+shape = SubResource("BoxShape3D_chassis")
+
+[node name="ModelInstance" parent="." instance=ExtResource("2_model")]
+transform = Transform3D(6.43, 0, 0, 0, 6.43, 0, 0, 0, 6.43, 0, 0.05, 2.099)
+
+[node name="WheelFL" type="VehicleWheel3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0.33, 1.225)
+use_as_steering = true
+wheel_radius = 0.33
+suspension_stiffness = 55.0
+suspension_travel = 0.18
+damping_compression = 1.9
+damping_relaxation = 2.4
+
+[node name="TireMesh" type="MeshInstance3D" parent="WheelFL"]
+visible = false
+transform = Transform3D(-4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0, 0, 1, 0, 0, 0)
+mesh = SubResource("CylinderMesh_tire")
+surface_material_override/0 = SubResource("StandardMaterial3D_tire")
+
+[node name="WheelFR" type="VehicleWheel3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 0.33, 1.225)
+use_as_steering = true
+wheel_radius = 0.33
+suspension_stiffness = 55.0
+suspension_travel = 0.18
+damping_compression = 1.9
+damping_relaxation = 2.4
+
+[node name="TireMesh" type="MeshInstance3D" parent="WheelFR"]
+visible = false
+transform = Transform3D(-4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0, 0, 1, 0, 0, 0)
+mesh = SubResource("CylinderMesh_tire")
+surface_material_override/0 = SubResource("StandardMaterial3D_tire")
+
+[node name="WheelRL" type="VehicleWheel3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0.33, -1.225)
+use_as_traction = true
+wheel_radius = 0.33
+suspension_stiffness = 60.0
+suspension_travel = 0.18
+damping_compression = 2.0
+damping_relaxation = 2.5
+
+[node name="TireMesh" type="MeshInstance3D" parent="WheelRL"]
+visible = false
+transform = Transform3D(-4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0, 0, 1, 0, 0, 0)
+mesh = SubResource("CylinderMesh_tire")
+surface_material_override/0 = SubResource("StandardMaterial3D_tire")
+
+[node name="WheelRR" type="VehicleWheel3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 0.33, -1.225)
+use_as_traction = true
+wheel_radius = 0.33
+suspension_stiffness = 60.0
+suspension_travel = 0.18
+damping_compression = 2.0
+damping_relaxation = 2.5
+
+[node name="TireMesh" type="MeshInstance3D" parent="WheelRR"]
+visible = false
+transform = Transform3D(-4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0, 0, 1, 0, 0, 0)
+mesh = SubResource("CylinderMesh_tire")
+surface_material_override/0 = SubResource("StandardMaterial3D_tire")

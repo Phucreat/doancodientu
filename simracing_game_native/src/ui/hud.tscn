@@ -1,0 +1,384 @@
+[gd_scene load_steps=2 format=3 uid="uid://c8q1m4k820f1a"]
+
+[ext_resource type="Script" path="res://src/ui/hud.gd" id="1_hud"]
+
+[node name="MotorsportHUD" type="CanvasLayer"]
+script = ExtResource("1_hud")
+
+[node name="FlashOverlay" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 1, 1, 0)
+
+[node name="TopBar" type="PanelContainer" parent="."]
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 45.0
+grow_horizontal = 2
+
+[node name="LblNetworkStatus" type="Label" parent="TopBar"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "🔴 BUỒNG LÁI ẢO: BÀN PHÍM (W/A/S/D) | ĐANG CHỜ ETHERNET UDP..."
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="RearviewMirror" type="PanelContainer" parent="."]
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -180.0
+offset_top = 48.0
+offset_right = 180.0
+offset_bottom = 142.0
+grow_horizontal = 2
+
+[node name="SubViewportContainer" type="SubViewportContainer" parent="RearviewMirror"]
+layout_mode = 2
+stretch = true
+
+[node name="SubViewport" type="SubViewport" parent="RearviewMirror/SubViewportContainer"]
+handle_input_locally = false
+size = Vector2i(352, 86)
+render_target_update_mode = 4
+
+[node name="MirrorCamera" type="Camera3D" parent="RearviewMirror/SubViewportContainer/SubViewport"]
+fov = 68.0
+near = 0.2
+far = 500.0
+
+[node name="MirrorBorder" type="Label" parent="RearviewMirror"]
+layout_mode = 2
+size_flags_vertical = 8
+theme_override_font_sizes/font_size = 10
+theme_override_colors/font_color = Color(1, 1, 1, 0.4)
+text = "⟵ GƯƠNG CHIẾU HẬU ⟶"
+horizontal_alignment = 1
+
+[node name="CountdownLabel" type="Label" parent="."]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -200.0
+offset_top = -120.0
+offset_right = 200.0
+offset_bottom = 120.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_font_sizes/font_size = 130
+text = "3"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Cluster" type="Panel" parent="."]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -220.0
+offset_top = -180.0
+offset_right = 220.0
+offset_bottom = -20.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="LblTurnLeft" type="Label" parent="Cluster"]
+layout_mode = 0
+offset_left = 18.0
+offset_top = 2.0
+offset_right = 45.0
+offset_bottom = 26.0
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.2, 0.9, 0.3, 0.2)
+text = "◄"
+
+[node name="LblHazard" type="Label" parent="Cluster"]
+layout_mode = 0
+offset_left = 175.0
+offset_top = 2.0
+offset_right = 265.0
+offset_bottom = 20.0
+theme_override_font_sizes/font_size = 11
+theme_override_colors/font_color = Color(1, 0.2, 0.2, 0.2)
+text = "▲ HAZARD ▲"
+horizontal_alignment = 1
+
+[node name="LblTurnRight" type="Label" parent="Cluster"]
+layout_mode = 0
+offset_left = 395.0
+offset_top = 2.0
+offset_right = 422.0
+offset_bottom = 26.0
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.2, 0.9, 0.3, 0.2)
+text = "►"
+
+[node name="SpeedBox" type="VBoxContainer" parent="Cluster"]
+layout_mode = 0
+offset_left = 130.0
+offset_top = 15.0
+offset_right = 310.0
+offset_bottom = 110.0
+
+[node name="LblSpeed" type="Label" parent="Cluster/SpeedBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 64
+text = "0"
+horizontal_alignment = 1
+
+[node name="LblUnit" type="Label" parent="Cluster/SpeedBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "KM / H"
+horizontal_alignment = 1
+
+[node name="GearBox" type="VBoxContainer" parent="Cluster"]
+layout_mode = 0
+offset_left = 20.0
+offset_top = 20.0
+offset_right = 100.0
+offset_bottom = 110.0
+
+[node name="LblGearTitle" type="Label" parent="Cluster/GearBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "GEAR"
+horizontal_alignment = 1
+
+[node name="LblGear" type="Label" parent="Cluster/GearBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 54
+text = "N"
+horizontal_alignment = 1
+
+[node name="RPMBox" type="VBoxContainer" parent="Cluster"]
+layout_mode = 0
+offset_left = 330.0
+offset_top = 25.0
+offset_right = 420.0
+offset_bottom = 110.0
+
+[node name="LblRPMTitle" type="Label" parent="Cluster/RPMBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "RPM"
+horizontal_alignment = 1
+
+[node name="LblRPM" type="Label" parent="Cluster/RPMBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+text = "0"
+horizontal_alignment = 1
+
+[node name="RPMBar" type="ProgressBar" parent="Cluster"]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 15.0
+offset_top = -25.0
+offset_right = -15.0
+offset_bottom = -10.0
+grow_horizontal = 2
+grow_vertical = 0
+max_value = 8500.0
+show_percentage = false
+
+[node name="TelemetryBox" type="Panel" parent="."]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 20.0
+offset_top = -180.0
+offset_right = 260.0
+offset_bottom = -20.0
+grow_vertical = 0
+
+[node name="Pedals" type="VBoxContainer" parent="TelemetryBox"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 15.0
+offset_top = 15.0
+offset_right = -15.0
+offset_bottom = 115.0
+grow_horizontal = 2
+theme_override_constants/separation = 8
+
+[node name="ClutchLabel" type="Label" parent="TelemetryBox/Pedals"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "CLUTCH (PR1)"
+
+[node name="ClutchBar" type="ProgressBar" parent="TelemetryBox/Pedals"]
+layout_mode = 2
+size_flags_vertical = 3
+show_percentage = false
+
+[node name="BrakeLabel" type="Label" parent="TelemetryBox/Pedals"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "BRAKE (PR2)"
+
+[node name="BrakeBar" type="ProgressBar" parent="TelemetryBox/Pedals"]
+layout_mode = 2
+size_flags_vertical = 3
+show_percentage = false
+
+[node name="ThrottleLabel" type="Label" parent="TelemetryBox/Pedals"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "THROTTLE (PR3)"
+
+[node name="ThrottleBar" type="ProgressBar" parent="TelemetryBox/Pedals"]
+layout_mode = 2
+size_flags_vertical = 3
+show_percentage = false
+
+[node name="FFBBox" type="HBoxContainer" parent="TelemetryBox"]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 15.0
+offset_top = -30.0
+offset_right = -15.0
+offset_bottom = -10.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="LblFFB" type="Label" parent="TelemetryBox/FFBBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "FFB RS775: 0 / 1000"
+vertical_alignment = 1
+
+[node name="HelpPanel" type="PanelContainer" parent="."]
+visible = false
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -310.0
+offset_top = 55.0
+offset_right = -15.0
+offset_bottom = 295.0
+grow_horizontal = 0
+
+[node name="Margin" type="MarginContainer" parent="HelpPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="LblHelp" type="Label" parent="HelpPanel/Margin"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "🎮 ĐIỀU KHIỂN & PHÍM TẮT GIAO THÔNG:
+• W / S : Ga / Phanh & Tự động LÙI khi dừng
+• A / D : Đánh Lái Trái / Phải
+• Q / E : Xi Nhan Trái / Phải (Tự tắt khi trả lái)
+• Z : Đèn Khẩn Cấp Báo Nguy (Hazard)
+• 1 - 5 : Cần Số Sàn (hoặc để Auto-shift)
+• R : Đặt Lại Vị Trí Xe (Grid Respawn)
+• L : Bật / Tắt Đèn Pha Xenon
+• F1 - F4 : Đổi Góc Nhìn Camera
+• F5 - F7 : Đổi Ferrari / Mercedes / Bugatti
+• ESC : Tạm Dừng / Thoát Đua
+• F12 : Chụp Ảnh Màn Hình
+• H : Ẩn / Hiện Bảng Này"
+
+[node name="LapTimePanel" type="PanelContainer" parent="."]
+offset_left = 20.0
+offset_top = 55.0
+offset_right = 230.0
+offset_bottom = 135.0
+
+[node name="VBox" type="VBoxContainer" parent="LapTimePanel"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="LblLap" type="Label" parent="LapTimePanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "🏁 LAP 1 / 3"
+
+[node name="LblLapTime" type="Label" parent="LapTimePanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "00:00.00"
+
+[node name="LblBestLap" type="Label" parent="LapTimePanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+theme_override_colors/font_color = Color(1, 0.84, 0, 1)
+text = "⚡ BEST: --:--.--"
+
+[node name="SpeedTrapBanner" type="PanelContainer" parent="."]
+visible = false
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -230.0
+offset_top = 65.0
+offset_right = 230.0
+offset_bottom = 180.0
+grow_horizontal = 2
+
+[node name="VBox" type="VBoxContainer" parent="SpeedTrapBanner"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="LblTrapTitle" type="Label" parent="SpeedTrapBanner/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "⚡ SPEED TRAP - FORZA HORIZON ⚡"
+horizontal_alignment = 1
+
+[node name="LblTrapSpeed" type="Label" parent="SpeedTrapBanner/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 46
+text = "228 KM/H"
+horizontal_alignment = 1
+
+[node name="LblTrapStars" type="Label" parent="SpeedTrapBanner/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "★★★ 3 SAO - KỶ LỤC TỐC ĐỘ MỚI!"
+horizontal_alignment = 1
+
+[node name="MiniMapPanel" type="Panel" parent="."]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -215.0
+offset_top = -215.0
+offset_right = -15.0
+offset_bottom = -15.0
+grow_horizontal = 0
+grow_vertical = 0
+
+[node name="MiniMapDraw" type="Control" parent="MiniMapPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_top = 10.0
+offset_right = -10.0
+offset_bottom = -10.0
+grow_horizontal = 2
+grow_vertical = 2

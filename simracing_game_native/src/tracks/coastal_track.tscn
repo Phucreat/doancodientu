@@ -1,0 +1,64 @@
+[gd_scene load_steps=9 format=3 uid="uid://coastaltrack01"]
+
+[ext_resource type="Script" path="res://src/tracks/coastal_track.gd" id="1_circuit"]
+[ext_resource type="Script" path="res://src/core/network_manager.gd" id="2_net"]
+[ext_resource type="PackedScene" path="res://src/vehicles/ferrari_f40.tscn" id="3_f40"]
+[ext_resource type="Script" path="res://src/camera/car_camera.gd" id="4_cam"]
+[ext_resource type="PackedScene" path="res://src/ui/hud.tscn" id="5_hud"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
+sky_top_color = Color(0.2, 0.55, 0.92, 1)
+sky_horizon_color = Color(0.75, 0.85, 0.95, 1)
+ground_bottom_color = Color(0.15, 0.35, 0.55, 1)
+ground_horizon_color = Color(0.7, 0.82, 0.92, 1)
+sun_angle_max = 28.0
+
+[sub_resource type="Sky" id="Sky_env"]
+sky_material = SubResource("ProceduralSkyMaterial_sky")
+
+[sub_resource type="Environment" id="Environment_world"]
+background_mode = 2
+sky = SubResource("Sky_env")
+ambient_light_source = 3
+ambient_light_color = Color(0.9, 0.95, 1, 1)
+ambient_light_sky_contribution = 0.75
+tonemap_mode = 3
+ssr_enabled = true
+ssao_enabled = true
+glow_enabled = true
+glow_intensity = 0.4
+glow_bloom = 0.12
+fog_enabled = true
+fog_light_color = Color(0.82, 0.88, 0.95, 1)
+fog_density = 0.0004
+
+[node name="CoastalTrack" type="Node3D"]
+script = ExtResource("1_circuit")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_world")
+
+[node name="SunLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 150, 300, 150)
+light_color = Color(1, 0.98, 0.92, 1)
+light_energy = 1.45
+shadow_enabled = true
+shadow_bias = 0.02
+directional_shadow_max_distance = 650.0
+
+[node name="NetworkManager" type="Node" parent="."]
+script = ExtResource("2_net")
+
+[node name="FerrariF40" parent="." instance=ExtResource("3_f40")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 0, 0.4, 95)
+
+[node name="CarCamera" type="Camera3D" parent="." node_paths=PackedStringArray("target_vehicle")]
+current = true
+fov = 68.0
+far = 1800.0
+script = ExtResource("4_cam")
+target_vehicle = NodePath("../FerrariF40")
+
+[node name="MotorsportHUD" parent="." node_paths=PackedStringArray("car", "network") instance=ExtResource("5_hud")]
+car = NodePath("../FerrariF40")
+network = NodePath("../NetworkManager")

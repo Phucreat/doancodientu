@@ -1,0 +1,24 @@
+{
+  "name": "simracing-game-3d",
+  "version": "1.0.0",
+  "description": "High-Fidelity 3D Driving Simulator with Ethernet UDP Hardware-in-the-Loop Integration",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  },
+  "keywords": [
+    "simracing",
+    "physics",
+    "threejs",
+    "udp",
+    "ethernet",
+    "esp32",
+    "force-feedback"
+  ],
+  "author": "Simracing Team",
+  "license": "MIT"
+}

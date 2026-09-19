@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simracing 3D Simulator - Hệ Thống Mô Phỏng Lái Xe Chuyên Nghiệp</title>
+    <link rel="stylesheet" href="css/style.css">
+    <!-- Three.js từ CDN ổn định -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+    <!-- 3D WebGL Canvas Container -->
+    <div id="canvas-container"></div>
+
+    <!-- UI Overlay: Header Bar -->
+    <header class="top-nav">
+        <div class="brand">
+            <div class="logo-icon">🏎️</div>
+            <div class="brand-text">
+                <span class="brand-title">SIMRACING PRO</span>
+                <span class="brand-sub">HỆ THỐNG MÔ PHỎNG LÁI XE VẬT LÝ 3D</span>
+            </div>
+        </div>
+
+        <!-- Trạng thái kết nối phần cứng Ethernet -->
+        <div class="hw-status-badge" id="hw-status-badge">
+            <div class="status-dot disconnected" id="status-dot"></div>
+            <div class="status-info">
+                <span class="status-label" id="status-label">ETHERNET: ĐANG CHỜ KẾT NỐI</span>
+                <span class="status-details" id="status-details">UDP Port 9999 | 0 Hz</span>
+            </div>
+        </div>
+
+        <!-- Thanh điều khiển nhanh -->
+        <div class="top-controls">
+            <!-- Chọn Camera -->
+            <div class="control-group">
+                <button class="btn-ctrl active" id="btn-cam-cockpit" title="Góc nhìn buồng lái (Phím 1)">🎥 COCKPIT</button>
+                <button class="btn-ctrl" id="btn-cam-chase" title="Góc nhìn đuôi xe (Phím 2)">🚗 CHASE</button>
+                <button class="btn-ctrl" id="btn-cam-hood" title="Góc nhìn nắp capo (Phím 3)">🏁 HOOD</button>
+                <button class="btn-ctrl" id="btn-cam-orbit" title="Góc nhìn tự do Joystick (Phím 4)">🕹️ FREE</button>
+            </div>
+
+            <!-- Thời tiết / Ánh sáng -->
+            <div class="control-group">
+                <button class="btn-ctrl" id="btn-tod" title="Đổi Ngày / Đêm">☀️ NGÀY</button>
+                <button class="btn-ctrl" id="btn-audio" title="Bật/Tắt Âm thanh">🔊 AUDIO</button>
+                <button class="btn-ctrl btn-accent" id="btn-toggle-rig" title="Bật/Tắt Buồng Lái Ảo">🎛️ VIRTUAL RIG</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- UI Overlay: Cockpit Instrument Dashboard (HUD) -->
+    <div class="cockpit-hud">
+        <!-- Bảng điều khiển viễn trắc bên trái: Đèn báo & Bàn đạp -->
+        <div class="hud-panel hud-left">
+            <!-- Đèn báo trạng thái (Instrument Warning / Status Lights) -->
+            <div class="dash-lights">
+                <div class="indicator" id="ind-ign" title="Điện xe (Ignition)">IGN</div>
+                <div class="indicator" id="ind-eng" title="Động cơ nổ">ENG</div>
+                <div class="indicator" id="ind-haz" title="Đèn khẩn cấp">HAZ</div>
+                <div class="indicator" id="ind-light" title="Đèn pha">LIGHT</div>
+                <div class="indicator" id="ind-turn-l" title="Xi-nhan trái">◀</div>
+                <div class="indicator" id="ind-turn-r" title="Xi-nhan phải">▶</div>
+                <div class="indicator" id="ind-wipe" title="Gạt mưa">WIPE</div>
+                <div class="indicator" id="ind-horn" title="Còi xe">HORN</div>
+                <div class="indicator" id="ind-abs" title="Chống bó cứng phanh">ABS</div>
+                <div class="indicator" id="ind-tcs" title="Kiểm soát lực kéo">TCS</div>
+            </div>
+
+            <!-- Thanh đo 3 Bàn đạp (Pedal Inputs) -->
+            <div class="pedal-telemetry">
+                <div class="pedal-bar-wrap">
+                    <div class="pedal-label">CLUTCH (PR1)</div>
+                    <div class="pedal-bar-bg"><div class="pedal-fill clutch" id="pedal-clutch-fill"></div></div>
+                    <div class="pedal-val" id="pedal-clutch-val">0%</div>
+                </div>
+                <div class="pedal-bar-wrap">
+                    <div class="pedal-label">BRAKE (PR2)</div>
+                    <div class="pedal-bar-bg"><div class="pedal-fill brake" id="pedal-brake-fill"></div></div>
+                    <div class="pedal-val" id="pedal-brake-val">0%</div>
+                </div>
+                <div class="pedal-bar-wrap">
+                    <div class="pedal-label">THROTTLE (PR3)</div>
+                    <div class="pedal-bar-bg"><div class="pedal-fill throttle" id="pedal-throttle-fill"></div></div>
+                    <div class="pedal-val" id="pedal-throttle-val">0%</div>
+                </div>
+            </div>
+
+            <!-- Lực phản hồi FFB & Vô lăng -->
+            <div class="ffb-meter">
+                <div class="ffb-header">
+                    <span>FORCE FEEDBACK (RS775)</span>
+                    <span id="ffb-val">0 Nm</span>
+                </div>
+                <div class="ffb-bar-bg">
+                    <div class="ffb-fill" id="ffb-fill"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Trung tâm: Cụm Đồng Hồ Taplo Kỹ Thuật Số (Digital Race Cluster) -->
+        <div class="hud-panel hud-center">
+            <!-- Dải đèn báo sang số F1 / GT3 (LED Shift Lights) -->
+            <div class="shift-lights" id="shift-lights">
+                <div class="led green"></div><div class="led green"></div><div class="led green"></div>
+                <div class="led amber"></div><div class="led amber"></div><div class="led amber"></div>
+                <div class="led red"></div><div class="led red"></div><div class="led red"></div>
+                <div class="led blue blink"></div>
+            </div>
+
+            <!-- Cụm hiển thị số và tốc độ -->
+            <div class="cluster-main">
+                <div class="gear-container">
+                    <span class="gear-label">GEAR</span>
+                    <span class="gear-digit" id="hud-gear">N</span>
+                </div>
+                <div class="speed-container">
+                    <span class="speed-digit" id="hud-speed">0</span>
+                    <span class="speed-unit">KM/H</span>
+                </div>
+                <div class="rpm-container">
+                    <span class="rpm-digit" id="hud-rpm">0</span>
+                    <span class="rpm-unit">RPM</span>
+                </div>
+            </div>
+
+            <!-- Vòng cung RPM Gauge dạng SVG đồ họa -->
+            <div class="rpm-arc-gauge">
+                <div class="rpm-bar-fill" id="rpm-bar-fill"></div>
+            </div>
+        </div>
+
+        <!-- Bảng điều khiển viễn trắc bên phải: G-Force, Vòng đua & Thời gian -->
+        <div class="hud-panel hud-right">
+            <!-- Vòng tròn ma sát G-Force Friction Circle -->
+            <div class="g-force-widget">
+                <div class="g-header">G-FORCE METER</div>
+                <div class="g-circle">
+                    <div class="g-crosshair-x"></div>
+                    <div class="g-crosshair-y"></div>
+                    <div class="g-dot" id="g-dot"></div>
+                </div>
+                <div class="g-readout" id="g-readout">LAT: 0.00G | LON: 0.00G</div>
+            </div>
+
+            <!-- Bảng thời gian vòng đua (Lap Timing) -->
+            <div class="lap-timer-box">
+                <div class="lap-row">
+                    <span class="lap-title">LAP TIME</span>
+                    <span class="lap-val current" id="lap-current">0:00.000</span>
+                </div>
+                <div class="lap-row">
+                    <span class="lap-title">BEST LAP</span>
+                    <span class="lap-val best" id="lap-best">--:--.---</span>
+                </div>
+                <div class="lap-row">
+                    <span class="lap-title">TOP SPEED</span>
+                    <span class="lap-val" id="hud-topspeed">0.0 km/h</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Màn Hình Cảm Ứng Taplo Trung Tâm Mô Phỏng (In-Cabin Infotainment Display) -->
+    <!-- Giống màn hình ô tô giao tiếp qua UART với ESP32-S3 theo tài liệu đề tài -->
+    <div class="touchscreen-panel" id="touchscreen-panel">
+        <div class="ts-header">
+            <span>🚗 SIM CAR INFOTAINMENT (UART ESP32-S3)</span>
+            <button class="ts-close" id="btn-close-ts">✕</button>
+        </div>
+        <div class="ts-body">
+            <div class="ts-card">
+                <div class="ts-card-title">HỆ THỐNG ĐỘNG CƠ</div>
+                <div class="ts-row"><span>Nhiệt độ nước:</span><b id="ts-temp">90 °C</b></div>
+                <div class="ts-row"><span>Áp suất lốp:</span><b>2.2 BAR</b></div>
+                <div class="ts-row"><span>Nhiên liệu:</span><b id="ts-fuel">100 %</b></div>
+            </div>
+            <div class="ts-card">
+                <div class="ts-card-title">CẤU HÌNH LÁI</div>
+                <div class="ts-row"><span>Chế độ lái:</span><b style="color: #e74c3c;">TRACK MODE</b></div>
+                <div class="ts-row"><span>Độ nhạy FFB:</span><b id="ts-ffb-level">100% (RS775)</b></div>
+                <div class="ts-row"><span>Góc lái cực đại:</span><b>900° (E38S6G5)</b></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Khay Buồng Lái Ảo (Virtual Hardware Rig Simulator) -->
+    <!-- Dành cho phát triển & thử nghiệm khi chưa cắm phần cứng vật lý -->
+    <div class="virtual-rig-drawer" id="virtual-rig-drawer">
+        <div class="rig-header">
+            <h3>🎛️ BUỒNG LÁI ẢO (VIRTUAL HARDWARE RIG)</h3>
+            <button class="btn-close-rig" id="btn-close-rig">✕</button>
+        </div>
+        <div class="rig-content">
+            <div class="rig-section">
+                <h4>VÔ LĂNG & 3 BÀN ĐẠP (ANALOG)</h4>
+                <div class="slider-control">
+                    <label>Vô lăng (A / D hoặc Mũi tên Trái/Phải):</label>
+                    <input type="range" id="v-steer" min="-1" max="1" step="0.01" value="0">
+                    <span id="v-steer-val">0.00</span>
+                </div>
+                <div class="slider-control">
+                    <label>Chân Ga (W hoặc Mũi tên Lên):</label>
+                    <input type="range" id="v-throttle" min="0" max="1" step="0.01" value="0">
+                    <span id="v-throttle-val">0.00</span>
+                </div>
+                <div class="slider-control">
+                    <label>Chân Phanh (S hoặc Mũi tên Xuống):</label>
+                    <input type="range" id="v-brake" min="0" max="1" step="0.01" value="0">
+                    <span id="v-brake-val">0.00</span>
+                </div>
+                <div class="slider-control">
+                    <label>Chân Côn (Phím C hoặc Space):</label>
+                    <input type="range" id="v-clutch" min="0" max="1" step="0.01" value="0">
+                    <span id="v-clutch-val">0.00</span>
+                </div>
+            </div>
+
+            <div class="rig-section">
+                <h4>CẦN SỐ H-SHIFTER (Phím 0..6, R)</h4>
+                <div class="gear-buttons">
+                    <button class="btn-gear" data-gear="0">N</button>
+                    <button class="btn-gear" data-gear="1">1</button>
+                    <button class="btn-gear" data-gear="2">2</button>
+                    <button class="btn-gear" data-gear="3">3</button>
+                    <button class="btn-gear" data-gear="4">4</button>
+                    <button class="btn-gear" data-gear="5">5</button>
+                    <button class="btn-gear" data-gear="6">6</button>
+                    <button class="btn-gear" data-gear="7">R</button>
+                </div>
+            </div>
+
+            <div class="rig-section">
+                <h4>HỘP NÚT CONTROL BOX (MCP23017)</h4>
+                <div class="switch-grid">
+                    <button class="btn-switch active" id="v-btn-ign">ĐIỆN (IGN)</button>
+                    <button class="btn-switch" id="v-btn-start">ĐỀ NỔ (START)</button>
+                    <button class="btn-switch" id="v-btn-haz">CẢNH BÁO (HAZ)</button>
+                    <button class="btn-switch" id="v-btn-lights">ĐÈN PHA</button>
+                    <button class="btn-switch" id="v-btn-turn-l">XI-NHAN T</button>
+                    <button class="btn-switch" id="v-btn-turn-r">XI-NHAN P</button>
+                    <button class="btn-switch" id="v-btn-wipe">GẠT MƯA</button>
+                    <button class="btn-switch" id="v-btn-horn">CÒI XE</button>
+                </div>
+            </div>
+
+            <div class="rig-note">
+                💡 <i>Mẹo bàn phím: W=Ga, S=Phanh, A/D=Đánh lái, Space/C=Côn, Phím 1..6/R=Vào số, I=Điện xe, Enter=Đề nổ, H=Còi, L=Đèn, V=Gạt mưa.</i>
+            </div>
+        </div>
+    </div>
+
+    <!-- Thông báo / Tin nhắn hệ thống -->
+    <div class="toast-notification" id="toast-msg">Chào mừng đến với Hệ thống Simracing 3D!</div>
+
+    <!-- Core Scripts -->
+    <script src="js/audio.js"></script>
+    <script src="js/network.js"></script>
+    <script src="js/physics.js"></script>
+    <script src="js/camera.js"></script>
+    <script src="js/renderer.js"></script>
+    <script src="js/hud.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>

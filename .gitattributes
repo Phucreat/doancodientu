@@ -1,0 +1,8 @@
+# ==============================================================================
+# GIT LFS (LARGE FILE STORAGE) CONFIGURATION
+# Theo dõi các file mô hình 3D dung lượng lớn để không bị giới hạn 100MB của GitHub
+# ==============================================================================
+*.glb filter=lfs diff=lfs merge=lfs -text
+*.gltf filter=lfs diff=lfs merge=lfs -text
+*.fbx filter=lfs diff=lfs merge=lfs -text
+*.blend filter=lfs diff=lfs merge=lfs -text
