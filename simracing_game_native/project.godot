@@ -10,7 +10,8 @@ config_version=5
 
 [application]
 
-config/name="Simracing Pro 3D - Forza Horizon Edition"
+config/name="Simracing Pro 3D - Road Mastery"
+config/version="0.3.5-landscape"
 config/description="Hệ thống mô phỏng đua xe 3D Native Desktop 5 số sàn tích hợp phần cứng Ethernet"
 run/main_scene="res://src/ui/main_menu.tscn"
 config/features=PackedStringArray("4.3", "Forward Plus")
@@ -18,6 +19,9 @@ config/features=PackedStringArray("4.3", "Forward Plus")
 [autoload]
 
 GameManager="*res://src/core/game_manager.gd"
+ProgressionManager="*res://src/core/progression_manager.gd"
+GhostManager="*res://src/core/ghost_manager.gd"
+RigSettings="*res://src/core/rig_settings.gd"
 
 [display]
 

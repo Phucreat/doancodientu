@@ -31,10 +31,12 @@ var siren_audio: AudioStreamPlayer3D
 var raycast_ground: RayCast3D = null
 var body_mesh_inst: Node3D = null
 var is_wrecked: bool = false
+var vehicle_health := 100.0
 var wreck_smoke: GPUParticles3D = null
 
 func _ready() -> void:
 	add_to_group("traffic_vehicles")
+	set_collision_layer_value(2, true) # Vehicle-only sensors; keep layer 1 for existing world/ray queries.
 	_build_police_interceptor()
 	_setup_siren_audio()
 	_setup_sensors()
@@ -78,8 +80,11 @@ func _setup_wreck_smoke() -> void:
 	wreck_smoke.position = Vector3(0, 1.0, 1.2)
 	add_child(wreck_smoke)
 
-func take_crash_impact(impact_velocity: Vector3) -> void:
+func take_crash_impact(impact_velocity: Vector3, damage: float = 100.0) -> void:
 	if is_wrecked: return
+	vehicle_health = maxf(0.0, vehicle_health - damage)
+	current_speed_kmh = maxf(0.0, current_speed_kmh - impact_velocity.length() * 3.6)
+	if vehicle_health > 0.0: return
 	is_wrecked = true
 	current_speed_kmh = 0.0
 	velocity = impact_velocity * 0.45
@@ -90,6 +95,16 @@ func take_crash_impact(impact_velocity: Vector3) -> void:
 		body_mesh_inst.rotation.x = deg_to_rad(randf_range(-6.0, 6.0))
 		body_mesh_inst.rotation.z = deg_to_rad(randf_range(-8.0, 8.0))
 	print("[POLICE AI] 💥 Xe Cảnh Sát bị đâm biến dạng và vô hiệu hóa!")
+
+func _move_with_impact_report() -> void:
+	var incoming_velocity := velocity
+	move_and_slide()
+	for contact in range(get_slide_collision_count()):
+		var hit := get_slide_collision(contact)
+		var other := hit.get_collider()
+		if other is CarBase:
+			other.receive_traffic_impact(self, incoming_velocity, -hit.get_normal(), hit.get_position())
+			current_speed_kmh = minf(current_speed_kmh, Vector2(velocity.x, velocity.z).length() * 3.6)
 
 const CAD_MERCEDES = preload("res://assets/models/mercedes_w210.glb")
 
@@ -289,7 +304,7 @@ func _handle_patrol_ai(delta: float) -> void:
 
 	velocity.x = global_transform.basis.z.x * speed_ms
 	velocity.z = global_transform.basis.z.z * speed_ms
-	move_and_slide()
+	_move_with_impact_report()
 
 func _handle_pursuit_ai(delta: float) -> void:
 	if not target_player: return
@@ -324,4 +339,4 @@ func _handle_pursuit_ai(delta: float) -> void:
 
 	velocity.x = global_transform.basis.z.x * speed_ms
 	velocity.z = global_transform.basis.z.z * speed_ms
-	move_and_slide()
+	_move_with_impact_report()

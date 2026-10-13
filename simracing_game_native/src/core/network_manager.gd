@@ -4,6 +4,14 @@ class_name NetworkManager
 extends Node
 
 const UDP_PORT: int = 9999
+const HARDWARE_TIMEOUT: float = 0.25
+var _last_input_stamp: int = -1
+var control_hold := true
+var reconnect_ready := false
+var _previous_resume := false
+var _window_focused := true
+var joy_button: bool = false
+var gear_fault: bool = false
 var udp: PacketPeerUDP = PacketPeerUDP.new()
 
 # Thông tin đối tác phần cứng ESP32-S3
@@ -15,13 +23,13 @@ var pps: int = 0
 var packet_count: int = 0
 var pps_timer: float = 0.0
 
-# Trạng thái điều khiển (Hợp nhất giữa Phần Cứng và Bàn phím)
+# Trạng thái điều khiển từ phần cứng
 var steer: float = 0.0         # -1.0 .. 1.0
 var throttle: float = 0.0      # 0.0 .. 1.0
 var brake: float = 0.0         # 0.0 .. 1.0
 var clutch: float = 0.0        # 0.0 .. 1.0
-var gear: int = 1              # 0: N, 1..5: Số 1..5, 6: Số lùi R (Mặc định số 1)
-var ignition: bool = true
+var gear: int = 0              # 0: N, 1..5: Số 1..5, 6: Số lùi R (Mặc định N)
+var ignition: bool = false
 var engine_start: bool = false
 var headlights: int = 0        # 0: Tắt, 1: Chiếu gần, 2: Chiếu xa
 var wipers: int = 0
@@ -32,16 +40,25 @@ var turn_right: bool = false
 var joy_cam_x: float = 0.0
 var joy_cam_y: float = 0.0
 
-# Tham chiếu xe hiện tại cho auto-shift (được set bởi CarBase._ready)
+# Giá trị thô dành cho màn hình calibration và chẩn đoán phần cứng.
+var raw_encoder_ticks: int = 0
+var raw_throttle_adc: int = 0
+var raw_brake_adc: int = 0
+var raw_clutch_adc: int = 0
+
+# Tham chiếu xe cho telemetry và kiểm tra dừng trước khi nhận rig.
 var _auto_shift_car: Node = null
-var _prev_key_q: bool = false
-var _prev_key_e: bool = false
-var _prev_key_z: bool = false
 
 func _ready() -> void:
-	var err = udp.bind(UDP_PORT, "0.0.0.0")
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_hold_controls()
+	var listen_port := UDP_PORT
+	# Isolated test runs must not receive or control a real rig.
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--rig-test-port="): listen_port = int(arg.get_slice("=", 1))
+	var err = udp.bind(listen_port, "127.0.0.1" if listen_port != UDP_PORT else "0.0.0.0")
 	if err == OK:
-		print("[Ethernet UDP] Lắng nghe thành công tại cổng ", UDP_PORT)
+		print("[Ethernet UDP] Lắng nghe thành công tại cổng ", listen_port)
 	else:
 		printerr("[Ethernet UDP] Lỗi mở socket UDP: ", err)
 
@@ -49,15 +66,25 @@ func _process(delta: float) -> void:
 	# 1. Đọc tất cả các gói tin UDP đang chờ trong buffer
 	while udp.get_available_packet_count() > 0:
 		var pkt = udp.get_packet()
-		remote_ip = udp.get_packet_ip()
-		remote_port = udp.get_packet_port()
-		last_packet_time = Time.get_ticks_msec() / 1000.0
-		packet_count += 1
-		parse_packet(pkt)
+		accept_packet(pkt, udp.get_packet_ip(), udp.get_packet_port())
 
-	# 2. Kiểm tra trạng thái kết nối phần cứng (timeout 1.5 giây)
+	# Only validated packets refresh the hardware lease.
 	var current_time = Time.get_ticks_msec() / 1000.0
-	is_hardware_connected = (current_time - last_packet_time) < 1.5
+	var was_connected := is_hardware_connected
+	is_hardware_connected = last_packet_time > 0.0 and (current_time - last_packet_time) < HARDWARE_TIMEOUT
+	if get_tree().paused and is_hardware_connected:
+		control_hold = true
+	if was_connected and not is_hardware_connected:
+		control_hold = true
+		reconnect_ready = false
+	var resume_pressed := Input.is_key_pressed(KEY_F9)
+	if resume_pressed and not _previous_resume:
+		resume_controls(false)
+	_previous_resume = resume_pressed
+	if control_hold:
+		_hold_controls()
+	if control_hold or get_tree().paused or not _window_focused:
+		send_feedback_to_hardware(0.0, 0.0, 0.0, 0, 0.0)
 
 	# 3. Tính tần số gói tin (PPS)
 	pps_timer += delta
@@ -66,11 +93,52 @@ func _process(delta: float) -> void:
 		packet_count = 0
 		pps_timer = 0.0
 
-	# 4. Nếu không có phần cứng cắm mạng, cập nhật từ Bàn phím
+	# No keyboard fallback: absent hardware keeps the car stopped.
 	if not is_hardware_connected:
-		update_from_keyboard(delta)
+		control_hold = true
+		_hold_controls()
+
+# Existing 27-byte V2 samples remain readable. New firmware sends exactly 28.
+func valid_packet(pkt: PackedByteArray) -> bool:
+	if pkt.size() == 14:
+		for offset in [0, 2, 4]:
+			if pkt.decode_u16(offset) > 4095: return false
+		for offset in [6, 7, 8, 9]:
+			if pkt[offset] > 1: return false
+		return true
+	if pkt.size() != 27 and pkt.size() != 28: return false
+	if pkt.decode_u16(0) != 0x5349 or pkt.decode_u16(2) != 2: return false
+	for offset in [12, 14, 16, 21, 23]:
+		if pkt.decode_u16(offset) > 4095: return false
+	return pkt[18] <= 6 and pkt[25] <= 1 and pkt.decode_u16(19) <= 0x3ff
+
+func accept_packet(pkt: PackedByteArray, sender_ip: String, sender_port: int) -> bool:
+	if not valid_packet(pkt): return false
+	var now := Time.get_ticks_msec() / 1000.0
+	var lease_active := last_packet_time > 0.0 and now - last_packet_time < HARDWARE_TIMEOUT
+	if lease_active and (sender_ip != remote_ip or sender_port != remote_port): return false
+	var stamp := int(pkt.decode_u32(10 if pkt.size() == 14 else 4))
+	if lease_active and _last_input_stamp >= 0:
+		var advance := (stamp - _last_input_stamp) & 0xffffffff
+		if advance == 0 or advance >= 0x80000000: return false
+	if not lease_active and (not remote_ip.is_empty() or is_instance_valid(_auto_shift_car)):
+		control_hold = true
+	_last_input_stamp = stamp
+	parse_packet(pkt)
+	if gear_fault: control_hold = true
+	reconnect_ready = not gear_fault and throttle <= 0.03 and brake >= 0.5 and gear == 0 and not engine_start
+	if control_hold:
+		_hold_controls()
+	remote_ip = sender_ip
+	remote_port = sender_port
+	last_packet_time = now
+	is_hardware_connected = true
+	packet_count += 1
+	return true
 
 func parse_packet(pkt: PackedByteArray) -> void:
+	if not valid_packet(pkt): return
+	gear_fault = pkt.size() >= 27 and (pkt[26] & 1) != 0
 	var sp = StreamPeerBuffer.new()
 	sp.data_array = pkt
 	sp.big_endian = false # Little-Endian khớp với ESP32
@@ -85,19 +153,31 @@ func parse_packet(pkt: PackedByteArray) -> void:
 		var btn_ign = sp.get_u8()
 		var btn_haz = sp.get_u8()
 		var _timestamp = sp.get_u32()
+		raw_encoder_ticks = int(joy_x) - 2048
+		raw_throttle_adc = pedal_pr2
+		raw_brake_adc = 0
+		raw_clutch_adc = 0
 
-		steer = clampf((float(joy_x) - 2048.0) / 2048.0, -1.0, 1.0)
-		throttle = clampf(float(pedal_pr2) / 4095.0, 0.0, 1.0)
+		var rig = get_node_or_null("/root/RigSettings")
+		steer = rig.normalize_legacy_steering(joy_x) if rig else clampf((float(joy_x) - 2048.0) / 2048.0, -1.0, 1.0)
+		throttle = rig.normalize_throttle(pedal_pr2) if rig else clampf(float(pedal_pr2) / 4095.0, 0.0, 1.0)
 		brake = 0.0
 		clutch = 0.0
 		gear = 1 if btn_u1 == 1 else 0
 		ignition = (btn_ign == 1)
 		hazard = (btn_haz == 1)
+		joy_button = btn_joy == 1
+		engine_start = false
+		headlights = 0
+		wipers = 0
+		horn = false
+		turn_left = false
+		turn_right = false
 		joy_cam_x = (float(joy_x) - 2048.0) / 2048.0
 		joy_cam_y = (float(joy_y) - 2048.0) / 2048.0
 
 	# --- GÓI V2: 28 BYTES (Chuẩn 5 số sàn và full ngoại vi) ---
-	elif pkt.size() >= 28:
+	elif pkt.size() == 27 or pkt.size() == 28:
 		var magic = sp.get_u16()
 		if magic == 0x5349: # 'SI'
 			var _ver = sp.get_u16()
@@ -108,19 +188,20 @@ func parse_packet(pkt: PackedByteArray) -> void:
 			var raw_clutch = sp.get_u16()   # PR1 (Côn)
 			var raw_gear = sp.get_u8()      # 0: N, 1..5: Số 1..5, 6: R
 			var mask = sp.get_u16()         # MCP23017 switches
-			var j_x = sp.get_16()
-			var j_y = sp.get_16()
-			var _btn_j = sp.get_u8()
+			var j_x = sp.get_u16()
+			var j_y = sp.get_u16()
+			joy_button = sp.get_u8() != 0
+			raw_encoder_ticks = encoder
+			raw_throttle_adc = raw_throttle
+			raw_brake_adc = raw_brake
+			raw_clutch_adc = raw_clutch
 
 			# Chuẩn hóa vô lăng (hỗ trợ cả góc lái tương đối và tuyệt đối)
-			if abs(encoder) <= 2048:
-				steer = clampf(float(encoder) / 2048.0, -1.0, 1.0)
-			else:
-				steer = clampf(float(encoder) / 8000.0, -1.0, 1.0)
-
-			throttle = clampf(float(raw_throttle) / 4095.0, 0.0, 1.0)
-			brake = clampf(float(raw_brake) / 4095.0, 0.0, 1.0)
-			clutch = clampf(float(raw_clutch) / 4095.0, 0.0, 1.0)
+			var rig = get_node_or_null("/root/RigSettings")
+			steer = rig.normalize_encoder(encoder) if rig else clampf(float(encoder) / 8000.0, -1.0, 1.0)
+			throttle = rig.normalize_throttle(raw_throttle) if rig else clampf(float(raw_throttle) / 4095.0, 0.0, 1.0)
+			brake = rig.normalize_brake(raw_brake) if rig else clampf(float(raw_brake) / 4095.0, 0.0, 1.0)
+			clutch = rig.normalize_clutch(raw_clutch) if rig else clampf(float(raw_clutch) / 4095.0, 0.0, 1.0)
 			gear = clampi(raw_gear, 0, 6)
 
 			# Giải mã bitmask các công tắc buồng lái
@@ -136,138 +217,18 @@ func parse_packet(pkt: PackedByteArray) -> void:
 			joy_cam_x = clampf((float(j_x) - 2048.0) / 2048.0, -1.0, 1.0)
 			joy_cam_y = clampf((float(j_y) - 2048.0) / 2048.0, -1.0, 1.0)
 
-func update_from_keyboard(delta: float) -> void:
-	# Vô lăng: A / D hoặc Mũi tên Trái / Phải
-	# VehicleBody3D: steering > 0 = quay TRÁI, steering < 0 = quay PHẢI
-	# A = quay trái (nhìn trên màn hình) → +1.0, D = quay phải → -1.0
-	var target_steer: float = 0.0
-	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
-		target_steer += 1.0
-	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
-		target_steer -= 1.0
-	steer = move_toward(steer, target_steer, 6.0 * delta)
-
-	# Xi nhan Q (Trái) / E (Phải) / Z (Đèn báo nguy Hazard)
-	var key_q = Input.is_key_pressed(KEY_Q)
-	if key_q and not _prev_key_q:
-		turn_left = not turn_left
-		if turn_left:
-			turn_right = false
-			hazard = false
-	_prev_key_q = key_q
-
-	var key_e = Input.is_key_pressed(KEY_E)
-	if key_e and not _prev_key_e:
-		turn_right = not turn_right
-		if turn_right:
-			turn_left = false
-			hazard = false
-	_prev_key_e = key_e
-
-	var key_z = Input.is_key_pressed(KEY_Z)
-	if key_z and not _prev_key_z:
-		hazard = not hazard
-		if hazard:
-			turn_left = false
-			turn_right = false
-	_prev_key_z = key_z
-
-	# Kiểm tra người chơi có nhấn phím gài số thủ công (0..5) không
-	var manual_gear_pressed: bool = false
-	if Input.is_key_pressed(KEY_0): gear = 0; manual_gear_pressed = true
-	elif Input.is_key_pressed(KEY_1): gear = 1; manual_gear_pressed = true
-	elif Input.is_key_pressed(KEY_2): gear = 2; manual_gear_pressed = true
-	elif Input.is_key_pressed(KEY_3): gear = 3; manual_gear_pressed = true
-	elif Input.is_key_pressed(KEY_4): gear = 4; manual_gear_pressed = true
-	elif Input.is_key_pressed(KEY_5): gear = 5; manual_gear_pressed = true
-
-	var w_pressed = Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)
-	var s_pressed = Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)
-
-	# VẬN HÀNH THỰC TẾ: TỰ ĐỘNG LÙI KHI NHẤN S & TIẾN KHI NHẤN W
-	var target_throttle: float = 0.0
-	var target_brake: float = 0.0
-	var cur_speed = _auto_shift_car.speed_kmh if _auto_shift_car != null else 0.0
-
-	if not manual_gear_pressed and _auto_shift_car != null:
-		if gear == 6:
-			# Đang ở số lùi (R)
-			if s_pressed:
-				# Giữ S để lùi tiếp
-				target_throttle = 1.0
-				target_brake = 0.0
-			elif w_pressed:
-				# Nhấn W khi đang lùi -> Phanh lại, khi dừng thì về số 1 để tiến
-				if cur_speed > 3.0:
-					target_throttle = 0.0
-					target_brake = 1.0
-				else:
-					gear = 1
-					target_throttle = 1.0
-					target_brake = 0.0
-			else:
-				target_throttle = 0.0
-				target_brake = 0.0
-		else:
-			# Đang ở số tiến (1..5) hoặc Mo (0)
-			if w_pressed:
-				target_throttle = 1.0
-				target_brake = 0.0
-			elif s_pressed:
-				if cur_speed > 3.5:
-					# Đang chạy nhanh mà nhấn S -> Phanh giảm tốc
-					target_throttle = 0.0
-					target_brake = 1.0
-				else:
-					# Đã dừng lại hoặc tốc độ rất chậm (<3.5 km/h) mà nhấn S -> Tự động vào số lùi (R)
-					gear = 6
-					target_throttle = 1.0
-					target_brake = 0.0
-			else:
-				target_throttle = 0.0
-				target_brake = 0.0
-
-			# Tự động sang số tiến (1 -> 5) theo tốc độ khi không gài số thủ công
-			if gear != 6 and gear != 0:
-				if cur_speed < 36.0:
-					gear = 1
-				elif cur_speed < 68.0:
-					gear = 2
-				elif cur_speed < 108.0:
-					gear = 3
-				elif cur_speed < 162.0:
-					gear = 4
-				else:
-					gear = 5
-	else:
-		# Chế độ thủ công thông thường
-		target_throttle = 1.0 if w_pressed else 0.0
-		target_brake = 1.0 if s_pressed else 0.0
-
-	throttle = move_toward(throttle, target_throttle, 8.0 * delta)
-	brake = move_toward(brake, target_brake, 8.0 * delta)
-
-	# Côn: Phím C hoặc Space
-	var target_clutch: float = 1.0 if (Input.is_key_pressed(KEY_C) or Input.is_key_pressed(KEY_SPACE)) else 0.0
-	clutch = move_toward(clutch, target_clutch, 10.0 * delta)
-
-	# Khởi động: Phím Enter
-	if Input.is_action_just_pressed("ui_accept") or Input.is_key_pressed(KEY_ENTER):
-		engine_start = true
-	else:
-		engine_start = false
-
-	# Còi xe: Phím H
-	if Input.is_key_pressed(KEY_H):
-		horn = true
-	else:
-		horn = false
-
 # Gửi ngược FFB Torque & Telemetry về ESP32-S3 qua Ethernet UDP
 var ffb_seq: int = 0
 func send_feedback_to_hardware(torque: float, speed_kmh: float, rpm: float, current_gear: int, rumble: float) -> void:
 	if remote_ip == "" or remote_port == 0:
 		return
+	# Không cho motor giữ lực cũ khi rig vừa mất liên lạc.
+	if not is_hardware_connected or control_hold or get_tree().paused or not _window_focused:
+		torque = 0.0
+		rumble = 0.0
+	var rig = get_node_or_null("/root/RigSettings")
+	if rig:
+		torque = rig.process_ffb(torque)
 
 	var sp = StreamPeerBuffer.new()
 	sp.big_endian = false
@@ -277,10 +238,22 @@ func send_feedback_to_hardware(torque: float, speed_kmh: float, rpm: float, curr
 	sp.put_u16(clampi(int(round(rpm)), 0, 12000))
 	sp.put_u8(clampi(current_gear, 0, 6))
 	sp.put_u8(90) # Nhiệt độ nước 90C
-	sp.put_u8(100) # Nhiên liệu 100%
+	var fuel_percent := 0
+	var running := rpm > 400.0
+	if is_instance_valid(_auto_shift_car):
+		fuel_percent = clampi(int(round(_auto_shift_car.current_fuel / maxf(_auto_shift_car.fuel_capacity, 0.01) * 100.0)), 0, 100)
+		running = _auto_shift_car.engine_running
+	sp.put_u8(fuel_percent)
 	var flags: int = 0
-	if rpm > 400: flags |= (1 << 0)
+	if running: flags |= (1 << 0)
+	if hazard: flags |= (1 << 1)
+	var blink := (Time.get_ticks_msec() / 500) % 2 == 0
+	if is_instance_valid(_auto_shift_car):
+		blink = _auto_shift_car.blinker_state
+	if blink and (turn_left or hazard): flags |= (1 << 2)
+	if blink and (turn_right or hazard): flags |= (1 << 3)
 	if headlights > 0: flags |= (1 << 4)
+	if headlights == 2: flags |= (1 << 5)
 	sp.put_u8(flags)
 	sp.put_u8(45) # Tần số rung gờ 45Hz
 	sp.put_u8(clampi(int(round(rumble)), 0, 255))
@@ -289,3 +262,58 @@ func send_feedback_to_hardware(torque: float, speed_kmh: float, rpm: float, curr
 
 	udp.set_dest_address(remote_ip, remote_port)
 	udp.put_packet(sp.data_array)
+
+func _hold_controls() -> void:
+	steer = 0.0
+	throttle = 0.0
+	brake = 1.0
+	clutch = 1.0
+	gear = 0
+	engine_start = false
+	ignition = false
+	headlights = 0
+	wipers = 0
+	horn = false
+	hazard = false
+	turn_left = false
+	turn_right = false
+	joy_cam_x = 0.0
+	joy_cam_y = 0.0
+	joy_button = false
+
+func resume_controls(use_keyboard: bool) -> bool:
+	if not control_hold or get_tree().paused or not _window_focused:
+		return false
+	if is_instance_valid(_auto_shift_car) and _auto_shift_car.speed_kmh > 1.0:
+		return false
+	if _auto_shift_car is RigidBody3D and _auto_shift_car.linear_velocity.length() > 1.0 / 3.6:
+		return false
+	var fresh := last_packet_time > 0.0 and Time.get_ticks_msec() / 1000.0 - last_packet_time < HARDWARE_TIMEOUT
+	if use_keyboard or not fresh or not reconnect_ready:
+		return false
+	control_hold = false
+	return true
+
+func control_status() -> String:
+	if gear_fault and is_hardware_connected:
+		return "LỖI CẦN SỐ • Nhiều công tắc số cùng bật • Về N, nhả ga, giữ phanh rồi F9"
+	if not control_hold:
+		return ""
+	if is_hardware_connected:
+		return "RIG TẠM KHÓA • Dừng xe, nhả ga, về N, giữ phanh rồi nhấn F9"
+	return "CHỜ KẾT NỐI RIG • Đang giữ phanh • Kiểm tra Ethernet; nối lại, về N, nhả ga, giữ phanh rồi F9"
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_window_focused = false
+		if is_hardware_connected:
+			control_hold = true
+			_hold_controls()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_window_focused = true
+
+func _exit_tree() -> void:
+	control_hold = true
+	if not remote_ip.is_empty():
+		send_feedback_to_hardware(0.0, 0.0, 0.0, 0, 0.0)
+	udp.close()

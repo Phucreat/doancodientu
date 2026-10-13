@@ -1,0 +1,12 @@
+[
+  {
+    "renderer": "gl_compatibility",
+    "passed": true,
+    "log": "reports/surface_0_3_1/accepted_gl_compatibility.log"
+  },
+  {
+    "renderer": "forward_plus",
+    "passed": true,
+    "log": "reports/surface_0_3_1/accepted_forward_plus.log"
+  }
+]

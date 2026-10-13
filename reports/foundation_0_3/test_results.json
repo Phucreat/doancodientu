@@ -1,0 +1,58 @@
+[
+  {
+    "suite": "foundation",
+    "passed": true,
+    "exitCode": 0,
+    "seconds": 3.9,
+    "log": "D:\\project\\simracing\\reports\\foundation_0_3\\foundation.log"
+  },
+  {
+    "suite": "foundation_routes",
+    "passed": true,
+    "exitCode": 0,
+    "seconds": 13.26,
+    "log": "D:\\project\\simracing\\reports\\foundation_0_3\\foundation_routes.log"
+  },
+  {
+    "suite": "rig_protocol",
+    "passed": true,
+    "exitCode": 0,
+    "seconds": 4.89,
+    "log": "D:\\project\\simracing\\reports\\foundation_0_3\\rig_protocol.log"
+  },
+  {
+    "suite": "rig_engine",
+    "passed": true,
+    "exitCode": 0,
+    "seconds": 8.41,
+    "log": "D:\\project\\simracing\\reports\\foundation_0_3\\rig_engine.log"
+  },
+  {
+    "suite": "rig_accessories",
+    "passed": true,
+    "exitCode": 0,
+    "seconds": 4.19,
+    "log": "D:\\project\\simracing\\reports\\foundation_0_3\\rig_accessories.log"
+  },
+  {
+    "suite": "physics_regressions",
+    "passed": true,
+    "exitCode": 0,
+    "seconds": 50.21,
+    "log": "D:\\project\\simracing\\reports\\foundation_0_3\\physics_regressions.log"
+  },
+  {
+    "suite": "traffic_lanes",
+    "passed": true,
+    "exitCode": 0,
+    "seconds": 5.28,
+    "log": "D:\\project\\simracing\\reports\\foundation_0_3\\traffic_lanes.log"
+  },
+  {
+    "suite": "traffic_following",
+    "passed": true,
+    "exitCode": 0,
+    "seconds": 4.57,
+    "log": "D:\\project\\simracing\\reports\\foundation_0_3\\traffic_following.log"
+  }
+]

@@ -285,19 +285,19 @@ theme_override_constants/margin_bottom = 10
 [node name="LblHelp" type="Label" parent="HelpPanel/Margin"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
-text = "🎮 ĐIỀU KHIỂN & PHÍM TẮT GIAO THÔNG:
-• W / S : Ga / Phanh & Tự động LÙI khi dừng
-• A / D : Đánh Lái Trái / Phải
-• Q / E : Xi Nhan Trái / Phải (Tự tắt khi trả lái)
-• Z : Đèn Khẩn Cấp Báo Nguy (Hazard)
-• 1 - 5 : Cần Số Sàn (hoặc để Auto-shift)
-• R : Đặt Lại Vị Trí Xe (Grid Respawn)
-• L : Bật / Tắt Đèn Pha Xenon
-• F1 - F4 : Đổi Góc Nhìn Camera
-• F5 - F7 : Đổi Ferrari / Mercedes / Bugatti
-• ESC : Tạm Dừng / Thoát Đua
-• F12 : Chụp Ảnh Màn Hình
-• H : Ẩn / Hiện Bảng Này"
+text = "🎛 LÁI BẰNG PHẦN CỨNG:
+• Vô lăng / 3 bàn đạp / cần số: điều khiển trên rig
+• Bật IGNITION rồi nhấn START trên controlbox/màn hình
+• Đạp côn, vào số 1; nhả phanh/côn rồi tăng ga
+• F9: Nhận rig khi xe dừng, N, nhả ga, giữ phanh
+• Mất rig: xe giữ phanh, không chuyển sang bàn phím
+• Đèn / còi / xi-nhan / gạt mưa: dùng controlbox
+• F1–F4 / V: Camera | Joystick: nhìn/đổi camera
+• Backspace: Cứu hộ khi xe dừng
+• Space: Cứu hộ khi xe hỏng/hết xăng đã dừng
+• F5–F7: Đổi xe | F8: Telemetry
+• ESC: Tạm dừng / menu | F12: Chụp ảnh
+• F11: Ẩn / hiện hướng dẫn"
 
 [node name="LapTimePanel" type="PanelContainer" parent="."]
 offset_left = 20.0

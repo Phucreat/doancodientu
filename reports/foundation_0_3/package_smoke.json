@@ -1,0 +1,17 @@
+[
+  {
+    "scene": "menu",
+    "exitCode": 0,
+    "passed": true
+  },
+  {
+    "scene": "coastal_track",
+    "exitCode": 0,
+    "passed": true
+  },
+  {
+    "scene": "race_circuit",
+    "exitCode": 0,
+    "passed": true
+  }
+]

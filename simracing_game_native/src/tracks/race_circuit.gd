@@ -12,6 +12,9 @@ var ferrari_scene = preload("res://src/vehicles/ferrari_f40.tscn")
 var mercedes_scene = preload("res://src/vehicles/mercedes_w210.tscn")
 var bugatti_scene = preload("res://src/vehicles/bugatti_centodieci.tscn")
 const TrafficManagerScript = preload("res://src/traffic/traffic_manager.gd")
+const WeatherSystemScript = preload("res://src/core/weather_system.gd")
+var weather_system: WeatherSystem
+var drive_session: DriveSession
 var current_car_type: String = "ferrari"
 var prev_f5: bool = false
 var prev_f6: bool = false
@@ -34,6 +37,7 @@ var countdown_finished: bool = false
 var race_finished: bool = false
 var start_line_pos: Vector3 = Vector3.ZERO
 var start_line_dir: Vector3 = Vector3.ZERO
+var ghost_key: String = ""
 
 # Pause Menu
 var pause_menu_scene = preload("res://src/ui/pause_menu.tscn")
@@ -65,6 +69,13 @@ func _ready() -> void:
 				current_car_type = "bugatti"
 
 	build_procedural_track()
+	var scenery := RoadsideScenery.new()
+	scenery.name = "RoadsideScenery"
+	add_child(scenery)
+	scenery.build(track_points, false)
+	var gm_mode = get_node_or_null("/root/GameManager")
+	if gm_mode and car:
+		car.total_laps = gm_mode.get_active_laps()
 
 	# Đặt xe vào vạch xuất phát hướng thẳng theo đường đua
 	if car and track_points.size() > 2:
@@ -72,12 +83,13 @@ func _ready() -> void:
 		var p2 = track_points[1]
 		var spawn_pos = (p1 + p2) * 0.5 + Vector3(0, 0.45, 0)
 		var spawn_dir = (p2 - p1).normalized()
-		car.global_position = spawn_pos
-		car.look_at(spawn_pos + spawn_dir, Vector3.UP)
+		car.global_position = spawn_pos + spawn_dir.cross(Vector3.UP).normalized() * 2.8
+		car.look_at(car.global_position + spawn_dir, Vector3.UP, true)
 		car.linear_velocity = Vector3.ZERO
 		car.angular_velocity = Vector3.ZERO
 		start_line_pos = (p1 + p2) * 0.5
 		start_line_dir = spawn_dir
+		car.lap_route.configure(track_points)
 
 	# Gắn kết Camera và HUD
 	if camera and car:
@@ -87,12 +99,24 @@ func _ready() -> void:
 		hud.network = network_manager
 		hud.circuit = self
 		hud.init_track_points(track_points)
+	var ghost = get_node_or_null("/root/GhostManager")
+	if ghost:
+		ghost_key = "mountain_%s_laps%d" % [(gm_mode.selected_car if gm_mode else "ferrari"), car.total_laps]
+		ghost.begin_recording()
+		ghost.attach_visual(self, ghost_key)
+	weather_system = WeatherSystemScript.new()
+	add_child(weather_system)
+	weather_system.setup($WorldEnvironment, $SunLight, car, gm_mode.selected_weather if gm_mode else "clear")
 
 	# Khởi tạo Hệ thống Phương tiện Giao Thông & Cảnh Sát
 	var traffic_mgr = TrafficManagerScript.new()
 	traffic_mgr.name = "TrafficManager"
 	add_child(traffic_mgr)
 	traffic_mgr.setup_traffic(track_points, car)
+	drive_session = DriveSession.new()
+	drive_session.name = "DriveSession"
+	add_child(drive_session)
+	drive_session.setup(car, track_points, gm_mode.active_challenge if gm_mode and gm_mode.current_mode == gm_mode.GameMode.CAREER else {})
 
 	if traffic_mgr.traffic_system and hud:
 		traffic_mgr.traffic_system.violation_triggered.connect(func(v_text, _fine, _stars):
@@ -113,6 +137,11 @@ func _setup_pause_menu() -> void:
 	add_child(pause_menu_instance)
 
 func _start_countdown() -> void:
+	var gm = get_node_or_null("/root/GameManager")
+	if gm and gm.is_free_drive():
+		if car:
+			car.activate_race()
+		return
 	if car:
 		car.start_countdown()
 	if hud:
@@ -125,6 +154,13 @@ func _process(delta: float) -> void:
 		if pause_menu_instance and pause_menu_instance.has_method("toggle_pause"):
 			pause_menu_instance.toggle_pause()
 	prev_esc = esc_pressed
+
+	var ghost = get_node_or_null("/root/GhostManager")
+	if ghost and car and car.race_active:
+		var ghost_gm = get_node_or_null("/root/GameManager")
+		if not ghost_gm or not ghost_gm.is_free_drive():
+			ghost.record(car, delta)
+		ghost.update_visual(car.race_total_time)
 
 	# 1. Phím tắt chuyển đổi xe: F5/F6/F7
 	var f5 = Input.is_key_pressed(KEY_F5)
@@ -166,7 +202,7 @@ func _process(delta: float) -> void:
 	if is_instance_valid(car) and gas_station_pos != Vector3.ZERO:
 		var dist_to_gas = car.global_position.distance_to(gas_station_pos)
 		if dist_to_gas < 22.0:
-			if car.speed_kmh < 30.0:
+			if car.speed_kmh < 1.0:
 				car.refuel(22.0 * delta)
 				if hud and hud.has_method("show_refueling"):
 					hud.show_refueling(car.current_fuel, car.fuel_capacity)
@@ -176,18 +212,30 @@ func _process(delta: float) -> void:
 			car.is_refueling = false
 
 	# 4. Lap Detection
-	if car and car.race_active and not race_finished and start_line_pos != Vector3.ZERO:
+	var gm = get_node_or_null("/root/GameManager")
+	if car and car.race_active and not race_finished and (not gm or (not gm.is_free_drive() and not gm.is_distance_challenge())) and start_line_pos != Vector3.ZERO:
 		var finished = car.check_start_line_crossing(start_line_pos, start_line_dir)
 		if finished:
 			_on_race_finished()
 
 func _on_race_finished() -> void:
+	if race_finished: return
 	race_finished = true
+	car.race_active = false
 	print("[Race Circuit] 🏁 HOÀN THÀNH CUỘC ĐUA!")
 
 	var gm = get_node_or_null("/root/GameManager")
 	if gm:
 		gm.store_race_results(car.race_total_time, car.best_lap_time, car.top_speed_reached, car.lap_count - 1)
+		gm.last_race_results["health"] = car.vehicle_health
+		if drive_session:
+			gm.last_race_results.merge(drive_session.snapshot(), true)
+		var tm = get_node_or_null("TrafficManager")
+		if tm and tm.traffic_system:
+			gm.last_race_results["violations"] = tm.traffic_system.violation_count
+		var ghost = get_node_or_null("/root/GhostManager")
+		if ghost and not gm.is_distance_challenge():
+			gm.last_race_results["new_ghost"] = ghost.finish_recording(ghost_key, car.race_total_time)
 		# Chờ 3 giây hiển thị kết quả rồi chuyển scene
 		await get_tree().create_timer(3.0).timeout
 		gm.go_to_results(gm.last_race_results)
@@ -215,6 +263,12 @@ func _take_screenshot() -> void:
 func switch_car(type: String) -> void:
 	if type == current_car_type or not car:
 		return
+	var gm = get_node_or_null("/root/GameManager")
+	if gm and not gm.is_free_drive():
+		return
+	var progression = get_node_or_null("/root/ProgressionManager")
+	if gm and progression and progression.get_stars() < int(gm.get_car_data(type).get("required_stars", 0)):
+		return
 	print("[Race Circuit] Đang chuyển đổi sang dòng xe: ", type.to_upper())
 	var old_trans = car.global_transform
 	var old_vel = car.linear_velocity
@@ -236,11 +290,25 @@ func switch_car(type: String) -> void:
 	new_car.global_transform = old_trans
 	new_car.linear_velocity = old_vel
 	car = new_car
+	if drive_session:
+		drive_session.car = new_car
+	new_car.total_laps = gm.get_active_laps() if gm else 3
+	if gm:
+		gm.selected_car = type
+	new_car.lap_route.configure(track_points)
+	new_car.activate_race()
+	if weather_system:
+		weather_system.set_player(new_car)
+	var traffic_mgr = get_node_or_null("TrafficManager")
+	if traffic_mgr and traffic_mgr.has_method("set_player"):
+		traffic_mgr.set_player(new_car)
 
 	if camera:
 		camera.target_vehicle = new_car
 	if hud:
 		hud.car = new_car
+	if drive_session:
+		drive_session.car = new_car
 	print("[Race Circuit] Chuyển đổi thành công sang: ", new_car.car_name)
 
 func build_procedural_track() -> void:
@@ -254,17 +322,13 @@ func build_procedural_track() -> void:
 	terrain_mesh.size = Vector2(4500, 4500)
 	terrain_mesh.subdivide_width = 4
 	terrain_mesh.subdivide_depth = 4
-	var terrain_mat = StandardMaterial3D.new()
-	terrain_mat.albedo_color = Color(0.13, 0.24, 0.12)
-	terrain_mat.roughness = 0.95
-	# Procedural grass texture
-	var grass_tex = UIHelpers.generate_noise_texture(64, 64, Color(0.13, 0.24, 0.12), 0.06)
-	terrain_mat.albedo_texture = grass_tex
-	terrain_mat.uv1_scale = Vector3(200, 200, 1)
+	var terrain_mat = ShaderMaterial.new()
+	terrain_mat.shader = preload("res://src/tracks/ground.gdshader")
 	var terrain_inst = MeshInstance3D.new()
 	terrain_inst.mesh = terrain_mesh
 	terrain_inst.material_override = terrain_mat
 	track_body.add_child(terrain_inst)
+	preload("res://src/tracks/scenic_landscape.gd").build(self)
 
 	var ground_col = CollisionShape3D.new()
 	var ground_shape = WorldBoundaryShape3D.new()
@@ -283,25 +347,21 @@ func build_procedural_track() -> void:
 		var y = 0.25
 		if t >= 0.8 and t < 3.2:
 			var progress = (t - 0.8) / 2.4
-			y += sin(progress * PI) * 34.0
+			y += pow(sin(progress * PI), 2.0) * 25.0 + smoothstep(0.0, 1.0, progress) * 18.0
 		elif t >= 3.2 and t < 4.8:
 			var progress = (t - 3.2) / 1.6
-			y += (1.0 - progress) * 18.0 + sin(progress * PI * 2.0) * 4.0
+			y += (1.0 - smoothstep(0.0, 1.0, progress)) * 18.0 + pow(sin(progress * PI), 2.0) * 4.0
 		elif t >= 4.8 and t < 5.8:
 			var progress = (t - 4.8) / 1.0
-			y += sin(progress * PI) * 6.0
+			y += pow(sin(progress * PI), 2.0) * 6.0
 		track_points.append(Vector3(x, y, z))
 
 	# ══════════════════════════════════════════════════
 	# 3. VẬT LIỆU CAO CẤP
 	# ══════════════════════════════════════════════════
-	var road_mat = StandardMaterial3D.new()
-	road_mat.albedo_color = Color(0.12, 0.13, 0.15)
-	road_mat.roughness = 0.85
-	# Procedural asphalt texture
-	var asphalt_tex = UIHelpers.generate_noise_texture(64, 64, Color(0.12, 0.13, 0.15), 0.04)
-	road_mat.albedo_texture = asphalt_tex
-	road_mat.uv1_scale = Vector3(8, 8, 1)
+	var road_mat := ShaderMaterial.new()
+	road_mat.shader = preload("res://src/tracks/asphalt.gdshader")
+	set_meta("asphalt_material", road_mat)
 
 	var curb_mat_red = StandardMaterial3D.new()
 	curb_mat_red.albedo_color = Color(0.92, 0.08, 0.08)
@@ -348,7 +408,17 @@ func build_procedural_track() -> void:
 	pit_glass_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	pit_glass_mat.metallic = 0.5
 
-	var track_width = 16.0
+	var layout_game = get_node_or_null("/root/GameManager")
+	var public_road: bool = layout_game != null and layout_game.uses_road_rules()
+	var track_width = 10.0 if public_road else 16.0
+	set_meta("shoulder_material", terrain_mat)
+	preload("res://src/tracks/road_surface.gd").build(self, track_points, track_width, 15.4)
+	var center_line_mat := StandardMaterial3D.new()
+	center_line_mat.albedo_color = Color(0.82, 0.61, 0.12) if public_road else Color(0.85, 0.85, 0.85)
+	center_line_mat.roughness = 0.85
+	if public_road:
+		curb_mat_red.albedo_color = Color(0.32, 0.33, 0.31)
+		curb_mat_white.albedo_color = Color(0.35, 0.36, 0.34)
 
 	# ══════════════════════════════════════════════════
 	# 4. TRẢI TỪNG ĐỐT ĐƯỜNG 3D
@@ -362,22 +432,8 @@ func build_procedural_track() -> void:
 		var norm = Vector3(-dir.z, 0, dir.x).normalized()
 
 		# A. Mặt đường nhựa & Va chạm
-		var seg_mesh = BoxMesh.new()
-		seg_mesh.size = Vector3(track_width, 0.12, seg_len)
-		var seg_inst = MeshInstance3D.new()
-		seg_inst.mesh = seg_mesh
-		seg_inst.material_override = road_mat
-		track_body.add_child(seg_inst)
-		seg_inst.global_position = mid_pos
-		seg_inst.look_at(p2, Vector3.UP)
+		# Road surface is rendered once by ContinuousRoadSurface.
 
-		var seg_col = CollisionShape3D.new()
-		var col_shape = BoxShape3D.new()
-		col_shape.size = Vector3(track_width, 0.12, seg_len)
-		seg_col.shape = col_shape
-		track_body.add_child(seg_col)
-		seg_col.global_position = mid_pos
-		seg_col.look_at(p2, Vector3.UP)
 
 		# B. Vạch sơn viền 2 bên mép đường
 		var border_mesh = BoxMesh.new()
@@ -403,7 +459,7 @@ func build_procedural_track() -> void:
 			dash_mesh.size = Vector3(0.28, 0.125, seg_len * 0.65)
 			var dash_inst = MeshInstance3D.new()
 			dash_inst.mesh = dash_mesh
-			dash_inst.material_override = line_mat_white
+			dash_inst.material_override = center_line_mat
 			track_body.add_child(dash_inst)
 			dash_inst.global_position = mid_pos
 			dash_inst.look_at(p2, Vector3.UP)
@@ -428,55 +484,7 @@ func build_procedural_track() -> void:
 
 		# D2. Lề Cỏ / Đất Đắp Thoải 2 Bên (Smooth Flush Road Shoulders 14m)
 		# Giúp xe phóng ra bãi đất và chạy vào mặt đường 100% êm ái, không gờ, không lơ lửng
-		var shoulder_mesh = BoxMesh.new()
-		shoulder_mesh.size = Vector3(14.0, 0.12, seg_len)
-
-		var shoulder_l = MeshInstance3D.new()
-		shoulder_l.mesh = shoulder_mesh
-		shoulder_l.material_override = terrain_mat
-		track_body.add_child(shoulder_l)
-		shoulder_l.global_position = mid_pos + norm * (track_width * 0.5 + 8.4)
-		shoulder_l.look_at(p2 + norm * (track_width * 0.5 + 8.4), Vector3.UP)
-
-		var col_sh_l = CollisionShape3D.new()
-		var sh_shape = BoxShape3D.new()
-		sh_shape.size = Vector3(14.0, 0.12, seg_len)
-		col_sh_l.shape = sh_shape
-		track_body.add_child(col_sh_l)
-		col_sh_l.global_position = shoulder_l.global_position
-		col_sh_l.look_at(p2 + norm * (track_width * 0.5 + 8.4), Vector3.UP)
-
-		var shoulder_r = MeshInstance3D.new()
-		shoulder_r.mesh = shoulder_mesh
-		shoulder_r.material_override = terrain_mat
-		track_body.add_child(shoulder_r)
-		shoulder_r.global_position = mid_pos - norm * (track_width * 0.5 + 8.4)
-		shoulder_r.look_at(p2 - norm * (track_width * 0.5 + 8.4), Vector3.UP)
-
-		var col_sh_r = CollisionShape3D.new()
-		col_sh_r.shape = sh_shape
-		track_body.add_child(col_sh_r)
-		col_sh_r.global_position = shoulder_r.global_position
-		col_sh_r.look_at(p2 - norm * (track_width * 0.5 + 8.4), Vector3.UP)
-
-		# D3. Đắp Chân Núi / Taluy Rắn Chắc Dưới Đoạn Đèo Dốc (Trừ hẻm vực Cầu i=122..138)
-		if mid_pos.y > 0.8 and (i < 120 or i > 140):
-			var mtn_fill = MeshInstance3D.new()
-			var mtn_box = BoxMesh.new()
-			mtn_box.size = Vector3(track_width + 32.0, mid_pos.y + 0.1, seg_len)
-			mtn_fill.mesh = mtn_box
-			mtn_fill.material_override = terrain_mat
-			track_body.add_child(mtn_fill)
-			mtn_fill.global_position = Vector3(mid_pos.x, mid_pos.y * 0.5, mid_pos.z)
-			mtn_fill.look_at(Vector3(p2.x, p2.y * 0.5, p2.z), Vector3.UP)
-
-			var col_mtn = CollisionShape3D.new()
-			var mtn_col_shape = BoxShape3D.new()
-			mtn_col_shape.size = Vector3(track_width + 32.0, mid_pos.y + 0.1, seg_len)
-			col_mtn.shape = mtn_col_shape
-			track_body.add_child(col_mtn)
-			col_mtn.global_position = mtn_fill.global_position
-			col_mtn.look_at(Vector3(p2.x, p2.y * 0.5, p2.z), Vector3.UP)
+		# ContinuousRoadSurface renders shoulders and embankments without overlapping boxes.
 
 		# E. Rào Hộ Lan Kim Loại Armco (Đoạn Cầu Vượt Vực i=120..142)
 		if i >= 120 and i <= 142:
@@ -495,9 +503,16 @@ func build_procedural_track() -> void:
 			track_body.add_child(guard_r)
 			guard_r.global_position = mid_pos - norm * (track_width * 0.5 + 1.8) + Vector3(0, 0.45, 0)
 			guard_r.look_at(p2 - norm * (track_width * 0.5 + 1.8) + Vector3(0, 0.45, 0), Vector3.UP)
+			for guard in [guard_l, guard_r]:
+				var guard_col := CollisionShape3D.new()
+				var guard_shape := BoxShape3D.new()
+				guard_shape.size = guard_mesh.size
+				guard_col.shape = guard_shape
+				track_body.add_child(guard_col)
+				guard_col.global_transform = guard.global_transform
 
 		# F. Biển Quảng Cáo Sponsor (Mỗi 5 đốt)
-		if i % 5 == 0 and i > 4 and i < count - 4:
+		if not public_road and i % 5 == 0 and i > 4 and i < count - 4:
 			var board_mesh = BoxMesh.new()
 			board_mesh.size = Vector3(0.2, 1.2, 4.2)
 			var board_mat = StandardMaterial3D.new()
@@ -515,7 +530,7 @@ func build_procedural_track() -> void:
 			_build_festival_start_gantry(mid_pos, p2, norm, track_width, track_body, gantry_mat, banner_mat, line_mat_white)
 
 		# H. Khán Đài Khán Giả
-		if (i >= 2 and i <= 16 and i % 4 == 0) or (i >= 306 and i <= 318 and i % 4 == 0):
+		if not public_road and ((i >= 2 and i <= 16 and i % 4 == 0) or (i >= 306 and i <= 318 and i % 4 == 0)):
 			_spawn_grandstand(mid_pos + norm * (track_width * 0.5 + 8.5), -norm, track_body)
 			_spawn_grandstand(mid_pos - norm * (track_width * 0.5 + 8.5), norm, track_body)
 
@@ -529,7 +544,7 @@ func build_procedural_track() -> void:
 				_spawn_grass_tuft(mid_pos - norm * (track_width * 0.5 + randf_range(2.5, 6.0)), track_body)
 
 		# Hoa dại ven lề đường
-		if i % 3 == 0:
+		if not public_road and i % 3 == 0:
 			_spawn_wildflower(mid_pos + norm * (track_width * 0.5 + randf_range(1.8, 4.2)), track_body)
 			_spawn_wildflower(mid_pos - norm * (track_width * 0.5 + randf_range(1.8, 4.2)), track_body)
 
@@ -621,6 +636,8 @@ func build_procedural_track() -> void:
 	# 3. Vùng Cảm Biến Nước Sông Sâu Dưới Cầu Vực (Water Plunge & Deep Canyon Fall Zone)
 	var river_area = Area3D.new()
 	river_area.name = "RiverWaterArea"
+	river_area.collision_layer = 0
+	river_area.collision_mask = 2
 	var river_col = CollisionShape3D.new()
 	var river_box = BoxShape3D.new()
 	river_box.size = Vector3(260.0, 3.0, 200.0)
@@ -649,6 +666,8 @@ func build_procedural_track() -> void:
 # ══════════════════════════════════════════════════════════
 
 func _build_festival_start_gantry(mid_pos: Vector3, p2: Vector3, norm: Vector3, track_width: float, parent: Node, gantry_mat: Material, banner_mat: Material, line_mat: Material) -> void:
+	var layout_game = get_node_or_null("/root/GameManager")
+	if layout_game and layout_game.uses_road_rules(): return
 	# Vạch xuất phát kẻ ô ca-rô (Checkered pattern)
 	var checker_width = track_width
 	var checker_len = 3.0
@@ -722,6 +741,8 @@ func _build_festival_start_gantry(mid_pos: Vector3, p2: Vector3, norm: Vector3, 
 	title_back.look_at(mid_pos + Vector3(0, 7.8, 0) + (p2 - mid_pos).normalized() * 20.0, Vector3.UP)
 
 func _spawn_grandstand(pos: Vector3, face_dir: Vector3, parent: Node) -> void:
+	var layout_game = get_node_or_null("/root/GameManager")
+	if layout_game and layout_game.uses_road_rules(): return
 	var gs_root = Node3D.new()
 	parent.add_child(gs_root)
 	gs_root.global_position = Vector3(pos.x, 0.05, pos.z)
@@ -791,6 +812,7 @@ func _spawn_grandstand(pos: Vector3, face_dir: Vector3, parent: Node) -> void:
 		pil.position = c
 
 func _spawn_pine_tree(pos: Vector3, parent: Node) -> void:
+	pos = preload("res://src/tracks/road_surface.gd").grounded(self, pos)
 	var tree_root = Node3D.new()
 	parent.add_child(tree_root)
 	tree_root.global_position = pos
@@ -828,7 +850,10 @@ func _spawn_pine_tree(pos: Vector3, parent: Node) -> void:
 			ball.radius = randf_range(1.6, 2.4)
 			ball.height = ball.radius * 1.8
 			var ball_inst = MeshInstance3D.new()
-			ball_inst.mesh = ball
+			ball_inst.mesh = preload("res://src/tracks/foliage_geometry.gd").crown()
+			ball_inst.scale = Vector3(ball.radius * 2.0, ball.height, ball.radius * 2.0)
+			fol_mat.vertex_color_use_as_albedo = true
+			fol_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 			ball_inst.material_override = fol_mat
 			tree_root.add_child(ball_inst)
 			var ang = (float(i) / 4.0) * TAU
@@ -857,26 +882,34 @@ func _spawn_pine_tree(pos: Vector3, parent: Node) -> void:
 			foliage_mesh.bottom_radius = 2.6 - lvl * 0.55
 			foliage_mesh.height = 2.4
 			var fol_inst = MeshInstance3D.new()
-			fol_inst.mesh = foliage_mesh
+			fol_inst.mesh = preload("res://src/tracks/foliage_geometry.gd").crown(true)
+			fol_inst.scale = Vector3(foliage_mesh.bottom_radius * 2.0, foliage_mesh.height, foliage_mesh.bottom_radius * 2.0)
+			foliage_mat.vertex_color_use_as_albedo = true
+			foliage_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 			fol_inst.material_override = foliage_mat
 			tree_root.add_child(fol_inst)
 			fol_inst.position = Vector3(0, 3.0 + lvl * 1.6, 0)
+	preload("res://src/tracks/scenery_collision.gd").solid(tree_root.get_child(0))
+
 
 func _spawn_grass_tuft(pos: Vector3, parent: Node) -> void:
+	pos = preload("res://src/tracks/road_surface.gd").grounded(self, pos)
 	var tuft = MeshInstance3D.new()
-	var quad = QuadMesh.new()
-	quad.size = Vector2(randf_range(0.6, 1.2), randf_range(0.4, 0.8))
+	var quad = SphereMesh.new()
+	quad.radius = randf_range(0.3, 0.6)
+	quad.height = quad.radius * 0.6
+	quad.radial_segments = 8
+	quad.rings = 4
 	var mat = StandardMaterial3D.new()
-	mat.albedo_color = Color(0.15 + randf_range(-0.05, 0.05), 0.35 + randf_range(-0.1, 0.1), 0.12, 0.85)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(0.15 + randf_range(-0.05, 0.05), 0.35 + randf_range(-0.1, 0.1), 0.12)
+	mat.roughness = 1.0
 	tuft.mesh = quad
 	tuft.material_override = mat
 	parent.add_child(tuft)
-	tuft.global_position = pos + Vector3(0, 0.3, 0)
+	tuft.global_position = pos + Vector3(0, quad.height * 0.25, 0)
 
 func _spawn_boulder(pos: Vector3, parent: Node) -> void:
+	pos = preload("res://src/tracks/road_surface.gd").grounded(self, pos)
 	var boulder = MeshInstance3D.new()
 	var sphere = SphereMesh.new()
 	sphere.radius = randf_range(0.8, 2.5)
@@ -889,6 +922,8 @@ func _spawn_boulder(pos: Vector3, parent: Node) -> void:
 	parent.add_child(boulder)
 	boulder.global_position = pos
 	boulder.rotation = Vector3(randf_range(-0.3, 0.3), randf_range(0, TAU), randf_range(-0.2, 0.2))
+	preload("res://src/tracks/scenery_collision.gd").solid(boulder)
+
 
 func _build_pit_lane(mid_pos: Vector3, p2: Vector3, norm: Vector3, track_width: float, parent: Node, pit_mat: Material, glass_mat: Material) -> void:
 	var pit_dir = (p2 - mid_pos).normalized()
@@ -910,6 +945,7 @@ func _build_pit_lane(mid_pos: Vector3, p2: Vector3, norm: Vector3, track_width: 
 		wall_inst.material_override = pit_mat
 		box_root.add_child(wall_inst)
 		wall_inst.position = Vector3(0, 2.0, 2.5)
+		preload("res://src/tracks/scenery_collision.gd").solid(wall_inst)
 
 		# Mái
 		var roof_mesh = BoxMesh.new()
@@ -919,6 +955,7 @@ func _build_pit_lane(mid_pos: Vector3, p2: Vector3, norm: Vector3, track_width: 
 		roof_inst.material_override = pit_mat
 		box_root.add_child(roof_inst)
 		roof_inst.position = Vector3(0, 4.1, 0)
+		preload("res://src/tracks/scenery_collision.gd").solid(roof_inst)
 
 		# Tường bên (2 bên)
 		var side_mesh = BoxMesh.new()
@@ -929,6 +966,7 @@ func _build_pit_lane(mid_pos: Vector3, p2: Vector3, norm: Vector3, track_width: 
 			side_inst.material_override = pit_mat
 			box_root.add_child(side_inst)
 			side_inst.position = Vector3(side * 3.25, 2.0, 0)
+			preload("res://src/tracks/scenery_collision.gd").solid(side_inst)
 
 		# Cửa kính phía trước
 		var glass_mesh = BoxMesh.new()
@@ -971,8 +1009,12 @@ func _spawn_braking_marker(pos: Vector3, dir: Vector3, text: String, parent: Nod
 	marker_root.add_child(label)
 	label.position = Vector3(0.08, 1.4, 0)
 	label.rotation = Vector3(0, PI * 0.5, 0)
+	preload("res://src/tracks/scenery_collision.gd").breakaway(marker_root, 6.0)
+
 
 func _build_speed_trap_gantry(mid_pos: Vector3, p2: Vector3, norm: Vector3, track_width: float, parent: Node, gantry_mat: Material) -> void:
+	var layout_game = get_node_or_null("/root/GameManager")
+	if layout_game and layout_game.uses_road_rules(): return
 	var trap_beam = MeshInstance3D.new()
 	var beam_mesh = BoxMesh.new()
 	beam_mesh.size = Vector3(track_width + 4.0, 1.4, 0.8)
@@ -1053,6 +1095,7 @@ func _spawn_clouds() -> void:
 	var cloud_mat = StandardMaterial3D.new()
 	cloud_mat.albedo_color = Color(0.95, 0.95, 0.98, 0.4)
 	cloud_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	cloud_mat.albedo_texture = UIHelpers.generate_radial_smoke_texture(128)
 	cloud_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	cloud_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
@@ -1135,6 +1178,9 @@ func _spawn_street_light(pos: Vector3, face_dir: Vector3, parent: Node) -> void:
 	spot.rotation = Vector3(-PI * 0.48, 0, 0)
 
 # --- BIỂN BÁO GIAO THÔNG (TRAFFIC SIGNS) ---
+	preload("res://src/tracks/scenery_collision.gd").solid(pole_inst)
+
+
 func _spawn_traffic_sign(pos: Vector3, face_dir: Vector3, sign_type: String, parent: Node) -> void:
 	var sign_root = Node3D.new()
 	parent.add_child(sign_root)
@@ -1191,6 +1237,9 @@ func _spawn_traffic_sign(pos: Vector3, face_dir: Vector3, sign_type: String, par
 		# Số tốc độ
 		var parts = sign_type.split("_")
 		var num_text = parts[1] if parts.size() > 1 else "80"
+		var rules = get_node_or_null("/root/GameManager")
+		if rules and rules.uses_road_rules():
+			num_text = str(int(rules.active_challenge.get("speed_limit", 80))) if rules.current_mode == rules.GameMode.CAREER else "80"
 		var num_lbl = Label3D.new()
 		num_lbl.text = num_text
 		num_lbl.font_size = 48
@@ -1219,8 +1268,13 @@ func _spawn_traffic_sign(pos: Vector3, face_dir: Vector3, sign_type: String, par
 		curve_lbl.rotation = Vector3(0, PI, 0)
 
 # --- CÔNG TRÌNH NHÀ PHỐ / BIỆT THỰ VEN ĐƯỜNG (_spawn_building) ---
+	preload("res://src/tracks/scenery_collision.gd").breakaway(sign_root)
+
+
 func _spawn_building(pos: Vector3, face_dir: Vector3, parent: Node) -> void:
-	var b_root = Node3D.new()
+	pos = preload("res://src/tracks/road_surface.gd").grounded(self, pos)
+	var b_root = StaticBody3D.new()
+	b_root.name = "RoadsideBuilding"
 	parent.add_child(b_root)
 	b_root.global_position = pos
 	b_root.look_at(pos + face_dir, Vector3.UP)
@@ -1231,15 +1285,21 @@ func _spawn_building(pos: Vector3, face_dir: Vector3, parent: Node) -> void:
 	var h = randf_range(7.0, 9.5)
 	var d = randf_range(10.0, 14.0)
 	body_mesh.size = Vector3(w, h, d)
-	var wall_mat = StandardMaterial3D.new()
+	var wall_mat = ShaderMaterial.new()
+	wall_mat.shader = preload("res://src/tracks/facade.gdshader")
 	var colors = [Color(0.92, 0.90, 0.86), Color(0.85, 0.85, 0.88), Color(0.82, 0.78, 0.72), Color(0.35, 0.38, 0.42)]
-	wall_mat.albedo_color = colors[randi() % colors.size()]
-	wall_mat.roughness = 0.85
+	wall_mat.set_shader_parameter("plaster", colors[randi() % colors.size()])
 	var body_inst = MeshInstance3D.new()
 	body_inst.mesh = body_mesh
 	body_inst.material_override = wall_mat
 	b_root.add_child(body_inst)
 	body_inst.position = Vector3(0, h * 0.5, 0)
+	var wall_collision := CollisionShape3D.new()
+	var wall_shape := BoxShape3D.new()
+	wall_shape.size = body_mesh.size
+	wall_collision.shape = wall_shape
+	wall_collision.position = body_inst.position
+	b_root.add_child(wall_collision)
 
 	# Mái nhà dốc
 	var roof_mesh = BoxMesh.new()
@@ -1298,6 +1358,7 @@ func _spawn_gas_station(pos: Vector3, face_dir: Vector3, parent: Node) -> void:
 	var apron_shape = BoxShape3D.new()
 	apron_shape.size = Vector3(40.0, 0.6, 32.0)
 	apron_col.shape = apron_shape
+	apron_col.set_meta("road_surface", true)
 	station.add_child(apron_col)
 	apron_col.position = Vector3(0, -0.25, 3.0)
 
@@ -1471,6 +1532,7 @@ func _spawn_parked_car(pos: Vector3, face_dir: Vector3, parent: Node) -> void:
 	parent.add_child(car_root)
 	car_root.global_position = pos
 	car_root.look_at(pos + face_dir, Vector3.UP)
+	preload("res://src/tracks/scenery_collision.gd").box(car_root, Vector3(1.9, 1.35, 4.5), Vector3(0, 0.75, 0))
 
 	# Thân xe
 	var car_colors = [Color(0.85, 0.1, 0.1), Color(0.12, 0.35, 0.75), Color(0.92, 0.92, 0.95), Color(0.15, 0.15, 0.18), Color(0.65, 0.68, 0.72)]

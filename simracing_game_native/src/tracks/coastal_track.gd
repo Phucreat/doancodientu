@@ -12,6 +12,9 @@ var ferrari_scene = preload("res://src/vehicles/ferrari_f40.tscn")
 var mercedes_scene = preload("res://src/vehicles/mercedes_w210.tscn")
 var bugatti_scene = preload("res://src/vehicles/bugatti_centodieci.tscn")
 const TrafficManagerScript = preload("res://src/traffic/traffic_manager.gd")
+const WeatherSystemScript = preload("res://src/core/weather_system.gd")
+var weather_system: WeatherSystem
+var drive_session: DriveSession
 var current_car_type: String = "ferrari"
 var prev_f5: bool = false
 var prev_f6: bool = false
@@ -32,6 +35,7 @@ var lighthouse_light: SpotLight3D
 var race_finished: bool = false
 var start_line_pos: Vector3 = Vector3.ZERO
 var start_line_dir: Vector3 = Vector3.ZERO
+var ghost_key: String = ""
 
 # Pause Menu
 var pause_menu_scene = preload("res://src/ui/pause_menu.tscn")
@@ -61,18 +65,26 @@ func _ready() -> void:
 				current_car_type = "bugatti"
 
 	build_procedural_coastal_track()
+	var scenery := RoadsideScenery.new()
+	scenery.name = "RoadsideScenery"
+	add_child(scenery)
+	scenery.build(track_points, true)
+	var gm_mode = get_node_or_null("/root/GameManager")
+	if gm_mode and car:
+		car.total_laps = gm_mode.get_active_laps()
 
 	if car and track_points.size() > 2:
 		var p1 = track_points[0]
 		var p2 = track_points[1]
 		var spawn_pos = (p1 + p2) * 0.5 + Vector3(0, 0.45, 0)
 		var spawn_dir = (p2 - p1).normalized()
-		car.global_position = spawn_pos
-		car.look_at(spawn_pos + spawn_dir, Vector3.UP)
+		car.global_position = spawn_pos + spawn_dir.cross(Vector3.UP).normalized() * 2.8
+		car.look_at(car.global_position + spawn_dir, Vector3.UP, true)
 		car.linear_velocity = Vector3.ZERO
 		car.angular_velocity = Vector3.ZERO
 		start_line_pos = (p1 + p2) * 0.5
 		start_line_dir = spawn_dir
+		car.lap_route.configure(track_points)
 
 	if camera and car:
 		camera.target_vehicle = car
@@ -81,12 +93,24 @@ func _ready() -> void:
 		hud.network = network_manager
 		hud.circuit = self
 		hud.init_track_points(track_points)
+	var ghost = get_node_or_null("/root/GhostManager")
+	if ghost:
+		ghost_key = "coastal_%s_laps%d" % [(gm_mode.selected_car if gm_mode else "ferrari"), car.total_laps]
+		ghost.begin_recording()
+		ghost.attach_visual(self, ghost_key)
+	weather_system = WeatherSystemScript.new()
+	add_child(weather_system)
+	weather_system.setup($WorldEnvironment, $SunLight, car, gm_mode.selected_weather if gm_mode else "clear")
 
 	# Khởi tạo Hệ thống Phương tiện Giao Thông & Cảnh Sát cho Map 2
 	var traffic_mgr = TrafficManagerScript.new()
 	traffic_mgr.name = "TrafficManager"
 	add_child(traffic_mgr)
 	traffic_mgr.setup_traffic(track_points, car)
+	drive_session = DriveSession.new()
+	drive_session.name = "DriveSession"
+	add_child(drive_session)
+	drive_session.setup(car, track_points, gm_mode.active_challenge if gm_mode and gm_mode.current_mode == gm_mode.GameMode.CAREER else {})
 
 	if traffic_mgr.traffic_system and hud:
 		traffic_mgr.traffic_system.violation_triggered.connect(func(v_text, _fine, _stars):
@@ -104,6 +128,11 @@ func _setup_pause_menu() -> void:
 	add_child(pause_menu_instance)
 
 func _start_countdown() -> void:
+	var gm = get_node_or_null("/root/GameManager")
+	if gm and gm.is_free_drive():
+		if car:
+			car.activate_race()
+		return
 	if car:
 		car.start_countdown()
 	if hud:
@@ -116,6 +145,13 @@ func _process(delta: float) -> void:
 		if pause_menu_instance and pause_menu_instance.has_method("toggle_pause"):
 			pause_menu_instance.toggle_pause()
 	prev_esc = esc_pressed
+
+	var ghost = get_node_or_null("/root/GhostManager")
+	if ghost and car and car.race_active:
+		var ghost_gm = get_node_or_null("/root/GameManager")
+		if not ghost_gm or not ghost_gm.is_free_drive():
+			ghost.record(car, delta)
+		ghost.update_visual(car.race_total_time)
 
 	# Car switch
 	var f5 = Input.is_key_pressed(KEY_F5)
@@ -151,7 +187,7 @@ func _process(delta: float) -> void:
 	if is_instance_valid(car) and gas_station_pos != Vector3.ZERO:
 		var dist_to_gas = car.global_position.distance_to(gas_station_pos)
 		if dist_to_gas < 25.0:
-			if car.speed_kmh < 30.0:
+			if car.speed_kmh < 1.0:
 				car.refuel(22.0 * delta)
 				if hud and hud.has_method("show_refueling"):
 					hud.show_refueling(car.current_fuel, car.fuel_capacity)
@@ -161,17 +197,29 @@ func _process(delta: float) -> void:
 			car.is_refueling = false
 
 	# Lap Detection
-	if car and car.race_active and not race_finished and start_line_pos != Vector3.ZERO:
+	var gm = get_node_or_null("/root/GameManager")
+	if car and car.race_active and not race_finished and (not gm or (not gm.is_free_drive() and not gm.is_distance_challenge())) and start_line_pos != Vector3.ZERO:
 		var finished = car.check_start_line_crossing(start_line_pos, start_line_dir)
 		if finished:
 			_on_race_finished()
 
 func _on_race_finished() -> void:
+	if race_finished: return
 	race_finished = true
+	car.race_active = false
 	print("[Coastal Track] 🏁 HOÀN THÀNH CUỘC ĐUA VEN BIỂN!")
 	var gm = get_node_or_null("/root/GameManager")
 	if gm:
 		gm.store_race_results(car.race_total_time, car.best_lap_time, car.top_speed_reached, car.lap_count - 1)
+		gm.last_race_results["health"] = car.vehicle_health
+		if drive_session:
+			gm.last_race_results.merge(drive_session.snapshot(), true)
+		var tm = get_node_or_null("TrafficManager")
+		if tm and tm.traffic_system:
+			gm.last_race_results["violations"] = tm.traffic_system.violation_count
+		var ghost = get_node_or_null("/root/GhostManager")
+		if ghost and not gm.is_distance_challenge():
+			gm.last_race_results["new_ghost"] = ghost.finish_recording(ghost_key, car.race_total_time)
 		await get_tree().create_timer(3.5).timeout
 		gm.go_to_results(gm.last_race_results)
 
@@ -184,6 +232,10 @@ func _take_screenshot() -> void:
 
 func switch_car(type: String) -> void:
 	if type == current_car_type or not car: return
+	var gm = get_node_or_null("/root/GameManager")
+	if gm and not gm.is_free_drive(): return
+	var progression = get_node_or_null("/root/ProgressionManager")
+	if gm and progression and progression.get_stars() < int(gm.get_car_data(type).get("required_stars", 0)): return
 	var old_trans = car.global_transform
 	var old_vel = car.linear_velocity
 	car.queue_free()
@@ -203,41 +255,26 @@ func switch_car(type: String) -> void:
 	new_car.global_transform = old_trans
 	new_car.linear_velocity = old_vel
 	car = new_car
+	if drive_session:
+		drive_session.car = new_car
+	new_car.total_laps = gm.get_active_laps() if gm else 3
+	if gm: gm.selected_car = type
+	new_car.lap_route.configure(track_points)
+	new_car.activate_race()
+	if weather_system: weather_system.set_player(new_car)
+	var traffic_mgr = get_node_or_null("TrafficManager")
+	if traffic_mgr and traffic_mgr.has_method("set_player"): traffic_mgr.set_player(new_car)
 
 	if camera: camera.target_vehicle = new_car
 	if hud: hud.car = new_car
+	if drive_session:
+		drive_session.car = new_car
 
 func build_procedural_coastal_track() -> void:
 	var track_body = StaticBody3D.new()
 	add_child(track_body)
 
-	# 1. Mặt cát ven biển (Sand Terrain 4000x4000)
-	var sand_mesh = PlaneMesh.new()
-	sand_mesh.size = Vector2(4000, 4000)
-	var sand_mat = StandardMaterial3D.new()
-	sand_mat.albedo_color = Color(0.76, 0.70, 0.52) # Cát vàng biển
-	sand_mat.roughness = 0.95
-	var sand_inst = MeshInstance3D.new()
-	sand_inst.mesh = sand_mesh
-	sand_inst.material_override = sand_mat
-	track_body.add_child(sand_inst)
-
-	var ground_col = CollisionShape3D.new()
-	ground_col.shape = WorldBoundaryShape3D.new()
-	track_body.add_child(ground_col)
-
-	# 2. Biển Xanh Đại Dương (Ocean Plane)
-	var ocean_mesh = PlaneMesh.new()
-	ocean_mesh.size = Vector2(4000, 2500)
-	var ocean_mat = StandardMaterial3D.new()
-	ocean_mat.albedo_color = Color(0.08, 0.35, 0.65, 0.9)
-	ocean_mat.roughness = 0.15
-	ocean_mat.metallic = 0.6
-	var ocean_inst = MeshInstance3D.new()
-	ocean_inst.mesh = ocean_mesh
-	ocean_inst.material_override = ocean_mat
-	add_child(ocean_inst)
-	ocean_inst.position = Vector3(0, -0.6, -1400)
+	CoastalTerrain.build(self)
 
 	# 3. Đường đua 2.8 km (240 segments)
 	track_points.clear()
@@ -253,13 +290,11 @@ func build_procedural_coastal_track() -> void:
 			y += sin(progress * PI) * 12.0
 		track_points.append(Vector3(x, y, z))
 
+
 	# Vật liệu
-	var road_mat = StandardMaterial3D.new()
-	road_mat.albedo_color = Color(0.12, 0.13, 0.15)
-	road_mat.roughness = 0.85
-	var asphalt_tex = UIHelpers.generate_noise_texture(64, 64, Color(0.12, 0.13, 0.15), 0.04)
-	road_mat.albedo_texture = asphalt_tex
-	road_mat.uv1_scale = Vector3(8, 8, 1)
+	var road_mat := ShaderMaterial.new()
+	road_mat.shader = preload("res://src/tracks/asphalt.gdshader")
+	set_meta("asphalt_material", road_mat)
 
 	var curb_mat_red = StandardMaterial3D.new()
 	curb_mat_red.albedo_color = Color(0.92, 0.08, 0.08)
@@ -275,7 +310,16 @@ func build_procedural_coastal_track() -> void:
 	bridge_mat.metallic = 0.8
 	bridge_mat.roughness = 0.3
 
-	var track_width = 16.0
+	var layout_game = get_node_or_null("/root/GameManager")
+	var public_road: bool = layout_game != null and layout_game.uses_road_rules()
+	var track_width = 10.0 if public_road else 16.0
+	preload("res://src/tracks/road_surface.gd").build(self, track_points, track_width, 8.0)
+	var center_line_mat := StandardMaterial3D.new()
+	center_line_mat.albedo_color = Color(0.82, 0.61, 0.12) if public_road else Color(0.85, 0.85, 0.85)
+	center_line_mat.roughness = 0.85
+	if public_road:
+		curb_mat_red.albedo_color = Color(0.32, 0.33, 0.31)
+		curb_mat_white.albedo_color = Color(0.35, 0.36, 0.34)
 
 	for i in range(count):
 		var p1 = track_points[i]
@@ -286,22 +330,8 @@ func build_procedural_coastal_track() -> void:
 		var norm = Vector3(-dir.z, 0, dir.x).normalized()
 
 		# Mặt đường & Va chạm
-		var seg_mesh = BoxMesh.new()
-		seg_mesh.size = Vector3(track_width, 0.12, seg_len)
-		var seg_inst = MeshInstance3D.new()
-		seg_inst.mesh = seg_mesh
-		seg_inst.material_override = road_mat
-		track_body.add_child(seg_inst)
-		seg_inst.global_position = mid_pos
-		seg_inst.look_at(p2, Vector3.UP)
+		# Road surface is rendered once by ContinuousRoadSurface.
 
-		var seg_col = CollisionShape3D.new()
-		var col_shape = BoxShape3D.new()
-		col_shape.size = Vector3(track_width, 0.12, seg_len)
-		seg_col.shape = col_shape
-		track_body.add_child(seg_col)
-		seg_col.global_position = mid_pos
-		seg_col.look_at(p2, Vector3.UP)
 
 		# Vạch viền
 		var border_mesh = BoxMesh.new()
@@ -320,7 +350,7 @@ func build_procedural_coastal_track() -> void:
 			dash_mesh.size = Vector3(0.28, 0.125, seg_len * 0.65)
 			var dash_inst = MeshInstance3D.new()
 			dash_inst.mesh = dash_mesh
-			dash_inst.material_override = line_mat
+			dash_inst.material_override = center_line_mat
 			track_body.add_child(dash_inst)
 			dash_inst.global_position = mid_pos
 			dash_inst.look_at(p2, Vector3.UP)
@@ -347,6 +377,7 @@ func build_procedural_coastal_track() -> void:
 			pillar.material_override = bridge_mat
 			track_body.add_child(pillar)
 			pillar.global_position = Vector3(mid_pos.x, mid_pos.y * 0.5, mid_pos.z)
+			preload("res://src/tracks/scenery_collision.gd").solid(pillar)
 
 		# Lề đường cát biển đắp thoải hai bên (Smooth Sandy Shoulders) rộng 8m
 		var shoulder_w = 8.0
@@ -364,13 +395,6 @@ func build_procedural_coastal_track() -> void:
 			shoulder.global_position = mid_pos + norm * (side * (track_width * 0.5 + shoulder_w * 0.5)) - Vector3(0, 0.01, 0)
 			shoulder.look_at(p2 + norm * (side * (track_width * 0.5 + shoulder_w * 0.5)), Vector3.UP)
 
-			var sh_col = CollisionShape3D.new()
-			var sh_shape = BoxShape3D.new()
-			sh_shape.size = Vector3(shoulder_w, 0.10, seg_len)
-			sh_col.shape = sh_shape
-			track_body.add_child(sh_col)
-			sh_col.global_position = shoulder.global_position
-			sh_col.look_at(p2 + norm * (side * (track_width * 0.5 + shoulder_w * 0.5)), Vector3.UP)
 
 		# Rặng cây Cọ Dừa Nhiệt Đới (Palm Trees)
 		if i % 5 == 0 and mid_pos.y < 2.0:
@@ -411,6 +435,8 @@ func build_procedural_coastal_track() -> void:
 	_build_lighthouse(Vector3(-180, 0, -320))
 
 func _build_coastal_start_gantry(mid_pos: Vector3, p2: Vector3, norm: Vector3, track_width: float, parent: Node) -> void:
+	var layout_game = get_node_or_null("/root/GameManager")
+	if layout_game and layout_game.uses_road_rules(): return
 	# Vạch sơn ca-rô xuất phát / đích trên mặt đường
 	var cell_count = 16
 	var cell_w = track_width / float(cell_count)
@@ -482,6 +508,8 @@ func _build_coastal_start_gantry(mid_pos: Vector3, p2: Vector3, norm: Vector3, t
 	label_back.look_at(mid_pos + Vector3(0, 7.8, 0) + (p2 - mid_pos).normalized() * 20.0, Vector3.UP)
 
 func _build_coastal_speed_trap(mid_pos: Vector3, p2: Vector3, _norm: Vector3, track_width: float, parent: Node) -> void:
+	var layout_game = get_node_or_null("/root/GameManager")
+	if layout_game and layout_game.uses_road_rules(): return
 	var trap = MeshInstance3D.new()
 	var mesh = BoxMesh.new()
 	mesh.size = Vector3(track_width + 4.0, 1.4, 0.8)
@@ -539,6 +567,8 @@ func _spawn_palm_tree(pos: Vector3, parent: Node) -> void:
 		leaf.position = Vector3(0, 6.2, 0)
 		var angle = (float(a) / 6.0) * TAU
 		leaf.rotation = Vector3(0.5 * sin(angle), angle, 0.5 * cos(angle))
+	preload("res://src/tracks/scenery_collision.gd").solid(trunk)
+
 
 func _build_lighthouse(pos: Vector3) -> void:
 	var lh = Node3D.new()
@@ -581,6 +611,9 @@ func _build_lighthouse(pos: Vector3) -> void:
 	lighthouse_light.position = Vector3(0, 24.5, 0)
 
 # --- ĐÈN ĐƯỜNG VEN BIỂN (COASTAL STREET LIGHTS) ---
+	preload("res://src/tracks/scenery_collision.gd").solid(tower)
+
+
 func _spawn_coastal_street_light(pos: Vector3, face_dir: Vector3, parent: Node) -> void:
 	var l_root = Node3D.new()
 	parent.add_child(l_root)
@@ -624,6 +657,9 @@ func _spawn_coastal_street_light(pos: Vector3, face_dir: Vector3, parent: Node) 
 	spot.rotation = Vector3(-PI * 0.48, 0, 0)
 
 # --- BIỂN BÁO GIAO THÔNG VEN BIỂN ---
+	preload("res://src/tracks/scenery_collision.gd").solid(pole)
+
+
 func _spawn_coastal_sign(pos: Vector3, face_dir: Vector3, sign_type: String, parent: Node) -> void:
 	var s_root = Node3D.new()
 	parent.add_child(s_root)
@@ -675,6 +711,9 @@ func _spawn_coastal_sign(pos: Vector3, face_dir: Vector3, sign_type: String, par
 
 		var parts = sign_type.split("_")
 		var num_text = parts[1] if parts.size() > 1 else "80"
+		var rules = get_node_or_null("/root/GameManager")
+		if rules and rules.uses_road_rules():
+			num_text = str(int(rules.active_challenge.get("speed_limit", 80))) if rules.current_mode == rules.GameMode.CAREER else "80"
 		var num_lbl = Label3D.new()
 		num_lbl.text = num_text
 		num_lbl.font_size = 48
@@ -702,11 +741,15 @@ func _spawn_coastal_sign(pos: Vector3, face_dir: Vector3, sign_type: String, par
 		curve_lbl.rotation = Vector3(0, PI, 0)
 
 # --- XE Ô TÔ ĐỖ VEN BIỂN ---
+	preload("res://src/tracks/scenery_collision.gd").breakaway(s_root)
+
+
 func _spawn_beach_car(pos: Vector3, face_dir: Vector3, parent: Node) -> void:
 	var car_root = Node3D.new()
 	parent.add_child(car_root)
 	car_root.global_position = pos
 	car_root.look_at(pos + face_dir, Vector3.UP)
+	preload("res://src/tracks/scenery_collision.gd").box(car_root, Vector3(1.9, 1.35, 4.5), Vector3(0, 0.75, 0))
 
 	# Thử nạp model xe CAD 3D thật
 	var glb_path = "res://assets/models/mercedes_w210.glb"
@@ -786,6 +829,7 @@ func _spawn_coastal_gas_station(pos: Vector3, face_dir: Vector3, parent: Node) -
 	var apron_shape = BoxShape3D.new()
 	apron_shape.size = Vector3(40.0, 0.6, 32.0)
 	apron_col.shape = apron_shape
+	apron_col.set_meta("road_surface", true)
 	station.add_child(apron_col)
 	apron_col.position = Vector3(0, -0.25, 3.0)
 

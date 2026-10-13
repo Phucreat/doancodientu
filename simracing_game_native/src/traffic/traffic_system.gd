@@ -8,8 +8,13 @@ signal wanted_level_changed(stars: int)
 signal police_pursuit_started()
 signal police_pursuit_ended()
 
+var enabled := true
+var pursuit_enabled := false
+var speeding_reported := false
+
 var wanted_stars: int = 0 # 0 đến 5 Sao
 var total_fines_vnd: int = 0
+var violation_count: int = 0
 var speed_limit_kmh: float = 80.0
 
 var last_violation_text: String = ""
@@ -34,8 +39,10 @@ func set_player(player: Node) -> void:
 	player_vehicle = player
 
 func trigger_violation(violation_type: String, fine_vnd: int, stars_to_add: int = 1) -> void:
+	if not enabled: return
 	total_fines_vnd += fine_vnd
-	wanted_stars = clampi(wanted_stars + stars_to_add, 1, 5)
+	violation_count += 1
+	wanted_stars = clampi(wanted_stars + stars_to_add, 1, 5) if pursuit_enabled else 0
 	escape_timer = 0.0
 
 	var v_text = ""
@@ -68,18 +75,20 @@ func _process(delta: float) -> void:
 	if violation_timer > 0.0:
 		violation_timer -= delta
 
-	if not player_vehicle:
+	if not enabled or not player_vehicle:
 		return
 
 	# 1. Giám sát Tốc độ người chơi
 	var spd = player_vehicle.speed_kmh
-	if spd > (speed_limit_kmh + 18.0) and player_vehicle.race_active:
+	if spd > (speed_limit_kmh + 5.0) and player_vehicle.race_active:
 		speeding_timer += delta
-		if speeding_timer >= 2.2:
+		if speeding_timer >= 2.2 and not speeding_reported:
 			speeding_timer = 0.0
+			speeding_reported = true
 			trigger_violation("SPEEDING", 2500000, 1)
 	else:
 		speeding_timer = max(0.0, speeding_timer - delta)
+		if spd <= speed_limit_kmh: speeding_reported = false
 
 	# 2. Xử lý thời gian Tẩu thoát (Escape Timer khi xa Cảnh sát > 120m)
 	if wanted_stars > 0:

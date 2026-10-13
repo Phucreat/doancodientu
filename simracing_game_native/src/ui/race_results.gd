@@ -4,7 +4,14 @@ class_name RaceResultsScreen
 extends Control
 
 func _ready() -> void:
+	_apply_progression()
 	_build_ui()
+
+func _apply_progression() -> void:
+	var gm = get_node_or_null("/root/GameManager")
+	var progression = get_node_or_null("/root/ProgressionManager")
+	if gm and progression and not gm.last_race_results.is_empty() and not gm.last_race_results.has("rewards"):
+		gm.last_race_results["rewards"] = progression.record_race(gm.last_race_results, gm.last_race_results.get("challenge", {}))
 
 func _build_ui() -> void:
 	# 1. Nền
@@ -34,19 +41,22 @@ func _build_ui() -> void:
 	center_panel.anchor_right = 0.5
 	center_panel.anchor_bottom = 0.5
 	center_panel.offset_left = -340.0
-	center_panel.offset_top = -280.0
+	center_panel.offset_top = -400.0
 	center_panel.offset_right = 340.0
-	center_panel.offset_bottom = 280.0
+	center_panel.offset_bottom = 400.0
 	center_panel.add_theme_stylebox_override("panel", UIHelpers.create_styled_panel(UIHelpers.COLOR_SURFACE, UIHelpers.COLOR_SECONDARY, 20))
 	add_child(center_panel)
 
+	var scroll := ScrollContainer.new()
+	center_panel.add_child(scroll)
 	var vbox = VBoxContainer.new()
+	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vbox.add_theme_constant_override("separation", 16)
-	center_panel.add_child(vbox)
+	scroll.add_child(vbox)
 
 	# Tiêu đề
 	var title = Label.new()
-	title.text = "🏁   KẾT QUẢ CUỘC ĐUA FORZA   🏁"
+	title.text = "ROAD MASTERY · KẾT QUẢ"
 	title.add_theme_font_size_override("font_size", 28)
 	title.add_theme_color_override("font_color", UIHelpers.COLOR_SECONDARY)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -61,15 +71,19 @@ func _build_ui() -> void:
 
 	vbox.add_child(UIHelpers.create_separator(UIHelpers.COLOR_PRIMARY, 2))
 
-	# Đánh giá sao (Stars rating)
+	# Đánh giá sao kỹ năng — dùng đúng kết quả mà hệ thống tiến trình đã chấm.
 	var top_spd = float(res.get("top_speed", 0.0))
-	var stars_text = "★★★ 3 SAO - TAY ĐUA HUYỀN THOẠI!"
+	var rewards: Dictionary = res.get("rewards", {})
+	var skill_stars := int(rewards.get("stars", 0))
+	var stars_text = "★★★ · HOÀN THÀNH XUẤT SẮC"
 	var stars_color = UIHelpers.COLOR_SECONDARY
-	if top_spd < 180.0:
-		stars_text = "★☆☆ 1 SAO - HOÀN THÀNH CHẶNG ĐUA"
+	if skill_stars == 0:
+		stars_text = "☆☆☆ · CHƯA ĐẠT — HÃY THỬ LẠI"
+	elif skill_stars == 1:
+		stars_text = "★☆☆ · HOÀN THÀNH"
 		stars_color = Color(0.8, 0.8, 0.8)
-	elif top_spd < 220.0:
-		stars_text = "★★☆ 2 SAO - TỐC ĐỘ XUẤT SẮC!"
+	elif skill_stars == 2:
+		stars_text = "★★☆ · LÁI TỐT"
 		stars_color = UIHelpers.COLOR_ACCENT
 
 	var lbl_stars = Label.new()
@@ -78,6 +92,11 @@ func _build_ui() -> void:
 	lbl_stars.add_theme_color_override("font_color", stars_color)
 	lbl_stars.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(lbl_stars)
+	var feedback := Label.new()
+	feedback.text = "\n".join(rewards.get("feedback", []))
+	feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	feedback.add_theme_font_size_override("font_size", 17)
+	vbox.add_child(feedback)
 
 	# Chi tiết thông số
 	var grid = GridContainer.new()
@@ -86,19 +105,46 @@ func _build_ui() -> void:
 	grid.add_theme_constant_override("v_separation", 12)
 	vbox.add_child(grid)
 
-	_add_stat_row(grid, "Tổng thời gian đua:", UIHelpers.format_time(float(res.get("total_time", 0.0))))
-	_add_stat_row(grid, "Thời gian vòng nhanh nhất:", UIHelpers.format_time(float(res.get("best_lap", 0.0))))
+	_add_stat_row(grid, "Thời gian thực hiện:", UIHelpers.format_time(float(res.get("total_time", 0.0))))
+	if not res.get("challenge", {}).has("distance_m"):
+		_add_stat_row(grid, "Thời gian vòng nhanh nhất:", UIHelpers.format_time(float(res.get("best_lap", 0.0))))
 	_add_stat_row(grid, "Tốc độ tối đa đạt được:", str(int(round(top_spd))) + " KM/H")
-	_add_stat_row(grid, "Số vòng hoàn thành:", str(res.get("laps_completed", 3)) + " / 3 Vòng")
+	var target_laps := int(res.get("target_laps", res.get("laps_completed", 3)))
+	if res.get("challenge", {}).has("distance_m"):
+		_add_stat_row(grid, "Quãng đường đã lái:", "%.2f km" % float(res.get("distance_km", 0.0)))
+	else:
+		_add_stat_row(grid, "Số vòng hoàn thành:", str(res.get("laps_completed", target_laps)) + " / " + str(target_laps) + " Vòng")
+	_add_stat_row(grid, "Phanh gấp:", str(int(res.get("harsh_brakes", 0))))
+	_add_stat_row(grid, "Độ bền còn lại:", str(int(res.get("health", 100.0))) + "%")
+	_add_stat_row(grid, "Vi phạm giao thông:", str(int(res.get("violations", 0))))
 
 	vbox.add_child(UIHelpers.create_separator(UIHelpers.COLOR_TEXT_DIM, 1))
+
+	if not rewards.is_empty():
+		var reward = Label.new()
+		reward.text = "🎓 ĐÁNH GIÁ KỸ NĂNG: " + "★".repeat(int(rewards.get("stars", 1))) + "☆".repeat(3 - int(rewards.get("stars", 1))) + "   |   +%d XP   |   +%d CR   |   Cấp %d" % [int(rewards.get("xp", 0)), int(rewards.get("credits", 0)), int(rewards.get("level", 1))]
+		reward.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var save_manager = get_node_or_null("/root/ProgressionManager")
+		if save_manager and not save_manager.save_error.is_empty():
+			reward.text += "\n⚠ " + save_manager.save_error
+		reward.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		reward.add_theme_font_size_override("font_size", 16)
+		reward.add_theme_color_override("font_color", UIHelpers.COLOR_SUCCESS)
+		vbox.add_child(reward)
+	if bool(res.get("new_ghost", false)):
+		var ghost = Label.new()
+		ghost.text = "👻 GHOST MỚI: Bóng lượt đua tốt nhất đã được lưu cục bộ."
+		ghost.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ghost.add_theme_font_size_override("font_size", 14)
+		ghost.add_theme_color_override("font_color", UIHelpers.COLOR_ACCENT)
+		vbox.add_child(ghost)
 
 	# Các nút hành động
 	var btn_vbox = VBoxContainer.new()
 	btn_vbox.add_theme_constant_override("separation", 12)
 	vbox.add_child(btn_vbox)
 
-	var btn_restart = UIHelpers.create_styled_button("🔄   ĐUA LẠI ĐƯỜNG NÀY", 20, UIHelpers.COLOR_PRIMARY, 460)
+	var btn_restart = UIHelpers.create_styled_button("🔄   THỰC HIỆN LẠI", 20, UIHelpers.COLOR_PRIMARY, 460)
 	btn_restart.pressed.connect(_on_restart_pressed)
 	btn_vbox.add_child(btn_restart)
 

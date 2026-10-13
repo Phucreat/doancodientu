@@ -1,0 +1,72 @@
+[
+  {
+    "suite": "foundation",
+    "passed": true,
+    "exitCode": 0,
+    "seconds": 6.37,
+    "log": "D:\\project\\simracing\\reports\\handover_regression\\foundation.log"
+  },
+  {
+    "suite": "foundation_routes",
+    "passed": true,
+    "exitCode": 0,
+    "seconds": 10.12,
+    "log": "D:\\project\\simracing\\reports\\handover_regression\\foundation_routes.log"
+  },
+  {
+    "suite": "rig_protocol",
+    "passed": true,
+    "exitCode": 0,
+    "seconds": 2.31,
+    "log": "D:\\project\\simracing\\reports\\handover_regression\\rig_protocol.log"
+  },
+  {
+    "suite": "rig_engine",
+    "passed": true,
+    "exitCode": 0,
+    "seconds": 2.51,
+    "log": "D:\\project\\simracing\\reports\\handover_regression\\rig_engine.log"
+  },
+  {
+    "suite": "rig_accessories",
+    "passed": true,
+    "exitCode": 0,
+    "seconds": 2.18,
+    "log": "D:\\project\\simracing\\reports\\handover_regression\\rig_accessories.log"
+  },
+  {
+    "suite": "physics_regressions",
+    "passed": true,
+    "exitCode": 0,
+    "seconds": 45.52,
+    "log": "D:\\project\\simracing\\reports\\handover_regression\\physics_regressions.log"
+  },
+  {
+    "suite": "traffic_lanes",
+    "passed": true,
+    "exitCode": 0,
+    "seconds": 4.79,
+    "log": "D:\\project\\simracing\\reports\\handover_regression\\traffic_lanes.log"
+  },
+  {
+    "suite": "traffic_following",
+    "passed": true,
+    "exitCode": 0,
+    "seconds": 4.98,
+    "log": "D:\\project\\simracing\\reports\\handover_regression\\traffic_following.log"
+  },
+  {
+    "suite": "scenery_collisions",
+    "passed": true,
+    "exitCode": 0,
+    "seconds": 19.75,
+    "log": "D:\\project\\simracing\\reports\\handover_regression\\scenery_collisions.log"
+  },
+  {
+    "suite": "driver_experience",
+    "passed": true,
+    "exitCode": 0,
+    "seconds": 10.91,
+    "log": "D:\\project\\simracing\\reports\\handover_regression\\driver_experience.log"
+  }
+]

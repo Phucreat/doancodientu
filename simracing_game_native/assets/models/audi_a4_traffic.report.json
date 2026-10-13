@@ -1,0 +1,39 @@
+{
+  "source_archive": "audi-a4-avant-21-1.snapshot.1.zip",
+  "output": "audi_a4_traffic.glb",
+  "grid_m": 0.04,
+  "triangles_before": 3079645,
+  "triangles_after": 353863,
+  "materials": [
+    "Back M.Metal_1",
+    "brushed metal_1",
+    "Grey Aluminium_1",
+    "White Plastic_1",
+    "black plastic. matt_1",
+    "rubber tire_1",
+    "Back Metal_1",
+    "Chrome_1",
+    "Tailight_1",
+    "default",
+    "ClearGlass_1",
+    "TintedGlass_1",
+    "black plastic shiny_1",
+    "Carpet v1-10_1",
+    "White Linen 1_1",
+    "black rubber_1",
+    "Base_1",
+    "Iterior light_1",
+    "Mat.7_1",
+    "Mat.6_1",
+    "M Sao Paula Gelb_1",
+    "Mat.3_1",
+    "Mat.2_1",
+    "Mat.1_1"
+  ],
+  "dimensions_m": [
+    2.0077936570323405,
+    1.3962666894427496,
+    4.76
+  ],
+  "note": "Source OBJ references missing MTL/textures; named PBR fallback materials assigned."
+}

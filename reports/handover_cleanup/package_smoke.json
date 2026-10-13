@@ -1,0 +1,20 @@
+[
+  {
+    "scene": "main_menu",
+    "passed": true,
+    "exitCode": 0,
+    "mode": "headless; not visual QA"
+  },
+  {
+    "scene": "race_circuit",
+    "passed": true,
+    "exitCode": 0,
+    "mode": "headless; not visual QA"
+  },
+  {
+    "scene": "coastal_track",
+    "passed": true,
+    "exitCode": 0,
+    "mode": "headless; not visual QA"
+  }
+]

@@ -93,3 +93,21 @@ $RECYCLE.BIN/
 *.swp
 *~
 crash_dump*
+
+# Local cleanup recovery archive and generated visual fixtures
+.cleanup-backup/
+reports/hardware_debug/before_fix/*.bin
+.vs/
+*.crdownload
+road_mastery_*.png
+road_mastery_*.png.import
+screenshot_*.png.import
+
+# Dependencies and private machine configuration
+node_modules/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.godot/export_credentials.cfg

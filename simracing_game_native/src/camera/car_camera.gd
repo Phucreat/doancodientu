@@ -3,6 +3,8 @@
 class_name CarCamera
 extends Camera3D
 
+var _previous_rig_camera_button := false
+
 @export var target_vehicle: VehicleBody3D
 @export var mode: int = 0 # 0: Cockpit POV (Mặc định), 1: Chase Cam, 2: Hood Cam, 3: Bumper Cam
 
@@ -35,7 +37,7 @@ func _ready() -> void:
 		var up = car_trans.basis.y
 		
 		# Khởi tạo ngay tại ghế lái tài xế
-		smooth_pos = car_trans.origin - right * 0.35 + up * 1.04 - forward * 0.06
+		smooth_pos = car_trans.origin - right * 0.35 + up * 1.12 - forward * 0.32
 		smooth_look = car_trans.origin - right * 0.35 + up * 0.98 + forward * 35.0
 		global_position = smooth_pos
 		look_at(smooth_look, up)
@@ -52,13 +54,17 @@ func _process(delta: float) -> void:
 	var speed_ms = target_vehicle.linear_velocity.length()
 	var speed_kmh = speed_ms * 3.6
 
-	# Phím tắt đổi Camera: F1=Cockpit, F2=Chase, F3=Hood, F4=Bumper, C=Tuần tự
+	# Phím tắt đổi Camera: F1=Cockpit, F2=Chase, F3=Hood, F4=Bumper, V=Tuần tự
+	var rig_camera_pressed: bool = is_instance_valid(network) and network.is_hardware_connected and network.joy_button
+	if rig_camera_pressed and not _previous_rig_camera_button:
+		mode = (mode + 1) % 4
+	_previous_rig_camera_button = rig_camera_pressed
 	if Input.is_key_pressed(KEY_F1): mode = 0
 	elif Input.is_key_pressed(KEY_F2): mode = 1
 	elif Input.is_key_pressed(KEY_F3): mode = 2
 	elif Input.is_key_pressed(KEY_F4): mode = 3
 
-	var key_c = Input.is_key_pressed(KEY_C)
+	var key_c = Input.is_key_pressed(KEY_V)
 	if key_c and not prev_key_c:
 		mode = (mode + 1) % 4
 	prev_key_c = key_c
@@ -70,7 +76,7 @@ func _process(delta: float) -> void:
 	# --- CHẾ ĐỘ 0: COCKPIT POV (GÓC NHÌN TÀI XẾ BUỒNG LÁI 6DOF) ---
 	if mode == 0:
 		# 1. Tọa độ mắt người lái tại ghế lái bên trái
-		var base_eye_pos = car_pos - right * 0.35 + up * 1.04 - forward * 0.12
+		var base_eye_pos = car_pos - right * 0.35 + up * 1.12 - forward * 0.32
 		
 		# 2. Vật lý quán tính đầu tài xế (G-Force Head Physics)
 		var lat_accel = -target_vehicle.linear_velocity.dot(right)
@@ -98,9 +104,9 @@ func _process(delta: float) -> void:
 		if abs(look_yaw) > 1.0 or abs(look_pitch) > 1.0:
 			look_target += right * (tan(deg_to_rad(look_yaw)) * 35.0) + up * (tan(deg_to_rad(look_pitch)) * 35.0)
 
-		# Nội suy làm mượt vị trí mắt
-		smooth_pos = smooth_pos.lerp(eye_pos, 18.0 * delta)
-		smooth_look = smooth_look.lerp(look_target, 20.0 * delta)
+		# Keep the eye attached to the seat; world-space lag can cross the CAD shell.
+		smooth_pos = eye_pos
+		smooth_look = look_target
 
 		global_position = smooth_pos
 		var cam_up = up + right * head_roll
@@ -113,20 +119,20 @@ func _process(delta: float) -> void:
 		var chase_height = 2.15 + (speed_kmh / 250.0) * 0.35
 		var target_cam_pos = car_pos - forward * chase_dist + Vector3(0, chase_height, 0)
 
-		smooth_pos = smooth_pos.lerp(target_cam_pos, 9.0 * delta)
+		smooth_pos = smooth_pos.lerp(target_cam_pos, 1.0 - exp(-9.0 * delta))
 		global_position = smooth_pos
 
 		var target_look = car_pos + forward * 3.5 + Vector3(0, 0.95, 0)
-		smooth_look = smooth_look.lerp(target_look, 14.0 * delta)
+		smooth_look = smooth_look.lerp(target_look, 1.0 - exp(-14.0 * delta))
 		look_at(smooth_look, Vector3.UP)
 
 		var target_fov = 65.0 + clampf((speed_kmh / 250.0) * 27.0, 0.0, 27.0)
-		fov = lerp(fov, target_fov, 8.0 * delta)
+		fov = lerp(fov, target_fov, 1.0 - exp(-8.0 * delta))
 
 	# --- CHẾ ĐỘ 2: HOOD CAM (GÓC NHÌN NẮP CAPO) ---
 	elif mode == 2:
 		var target_pos = car_pos + up * 0.82 + forward * 1.4
-		smooth_pos = smooth_pos.lerp(target_pos, 22.0 * delta)
+		smooth_pos = smooth_pos.lerp(target_pos, 1.0 - exp(-22.0 * delta))
 		global_position = smooth_pos
 		look_at(car_pos + forward * 35.0 + up * 0.75, up)
 		fov = 70.0

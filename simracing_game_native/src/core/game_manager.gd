@@ -15,11 +15,20 @@ enum GameState {
 	RESULTS
 }
 
+enum GameMode {
+	QUICK_RACE,
+	CAREER,
+	FREE_DRIVE
+}
+
 var current_state: GameState = GameState.MAIN_MENU
+var current_mode: GameMode = GameMode.QUICK_RACE
+var active_challenge: Dictionary = {}
 
 # Lựa chọn của người chơi
 var selected_car: String = "ferrari"      # "ferrari", "mercedes", "bugatti"
 var selected_track: String = "mountain"   # "mountain", "coastal"
+var selected_weather: String = "clear"     # clear, rain, fog, night
 
 # Dữ liệu xe
 var car_database: Array[Dictionary] = [
@@ -34,6 +43,7 @@ var car_database: Array[Dictionary] = [
 		"torque_nm": 577,
 		"redline": 8200,
 		"top_speed": 324,
+		"required_stars": 0,
 		"stats": {"speed": 88, "accel": 82, "handling": 75, "braking": 70}
 	},
 	{
@@ -47,6 +57,7 @@ var car_database: Array[Dictionary] = [
 		"torque_nm": 315,
 		"redline": 6500,
 		"top_speed": 240,
+		"required_stars": 0,
 		"stats": {"speed": 62, "accel": 55, "handling": 65, "braking": 68}
 	},
 	{
@@ -60,6 +71,7 @@ var car_database: Array[Dictionary] = [
 		"torque_nm": 1600,
 		"redline": 6700,
 		"top_speed": 380,
+		"required_stars": 7,
 		"stats": {"speed": 99, "accel": 95, "handling": 72, "braking": 85}
 	}
 ]
@@ -86,6 +98,15 @@ var track_database: Array[Dictionary] = [
 		"difficulty": "★★☆",
 		"best_for": "Top Speed & Power"
 	}
+]
+
+# Các bài Career ngắn, tập trung vào việc làm chủ rig thật thay vì chỉ chạy nhanh.
+var career_challenges: Array[Dictionary] = [
+	{"id": "manual_start", "name": "Khởi hành và dừng xe", "description": "Sedan, đường vắng, thực hành ga và côn.", "objective": "Số tay, đi 180 m và dừng trong vòng xanh", "track": "coastal", "car": "mercedes", "laps": 1, "requires_stars": 0, "distance_m": 180.0, "speed_limit": 40.0, "manual_required": true, "min_health": 95.0, "rules": "training", "traffic_count": 0},
+	{"id": "clean_coast", "name": "Chuyến đi ven biển", "description": "Lái êm cùng xe dân sinh.", "objective": "Đi 1.2 km và dừng tại điểm đến; lái sạch để đạt 3 sao", "track": "coastal", "car": "mercedes", "laps": 1, "requires_stars": 1, "distance_m": 1200.0, "speed_limit": 60.0, "min_health": 85.0, "max_harsh_brakes": 1, "rules": "road", "traffic_count": 8},
+	{"id": "mountain_line", "name": "Hành trình lên đèo", "description": "Đọc cua, chọn số và kiểm soát tốc độ.", "objective": "Đi 1.6 km và dừng tại điểm đến", "track": "mountain", "car": "mercedes", "laps": 1, "requires_stars": 3, "distance_m": 1600.0, "speed_limit": 60.0, "min_health": 85.0, "rules": "road", "traffic_count": 10},
+	{"id": "speed_master", "name": "Coastal Time Trial", "description": "Tuyến đóng dành riêng cho thử thách thể thao.", "objective": "Hoàn thành 1 vòng; dưới 180 giây để lấy sao thời gian", "track": "coastal", "car": "ferrari", "laps": 1, "requires_stars": 5, "target_time": 180.0, "rules": "closed"},
+	{"id": "road_master", "name": "Mountain Time Trial", "description": "Hai vòng đèo trên tuyến đóng.", "objective": "Hoàn thành 2 vòng; dưới 420 giây để lấy sao thời gian", "track": "mountain", "car": "ferrari", "laps": 2, "requires_stars": 8, "target_time": 420.0, "rules": "closed"}
 ]
 
 # Race results storage
@@ -148,6 +169,11 @@ func start_menu_music() -> void:
 
 func stop_menu_music() -> void:
 	menu_music.stop()
+
+func _exit_tree() -> void:
+	# The transition overlay is detached between screens; release it on shutdown too.
+	if is_instance_valid(transition_overlay) and transition_overlay.get_parent() == null:
+		transition_overlay.free()
 
 func get_car_data(car_id: String) -> Dictionary:
 	for c in car_database:
@@ -214,6 +240,50 @@ func go_to_main_menu() -> void:
 func go_to_garage() -> void:
 	change_scene("res://src/ui/garage.tscn", GameState.GARAGE)
 
+func go_to_career() -> void:
+	change_scene("res://src/ui/career_menu.tscn", GameState.GARAGE)
+
+func go_to_rig_settings() -> void:
+	change_scene("res://src/ui/rig_settings.tscn", GameState.MAIN_MENU)
+
+func start_career_challenge(challenge_id: String) -> void:
+	for challenge in career_challenges:
+		if str(challenge.id) == challenge_id:
+			var progression = get_node_or_null("/root/ProgressionManager")
+			if progression and progression.get_stars() < int(challenge.get("requires_stars", 0)):
+				return
+			active_challenge = challenge.duplicate(true)
+			selected_car = str(challenge.car)
+			selected_track = str(challenge.track)
+			current_mode = GameMode.CAREER
+			go_to_loading()
+			return
+
+func start_free_drive(track_id: String) -> void:
+	selected_track = track_id
+	active_challenge = {}
+	current_mode = GameMode.FREE_DRIVE
+	go_to_loading()
+
+func start_quick_race() -> void:
+	active_challenge = {}
+	current_mode = GameMode.QUICK_RACE
+	go_to_loading()
+
+func get_active_laps() -> int:
+	if current_mode == GameMode.CAREER:
+		return int(active_challenge.get("laps", 1))
+	return int(get_selected_track_data().get("laps", 3))
+
+func uses_road_rules() -> bool:
+	return current_mode == GameMode.FREE_DRIVE or (current_mode == GameMode.CAREER and active_challenge.get("rules", "road") != "closed")
+
+func is_distance_challenge() -> bool:
+	return current_mode == GameMode.CAREER and active_challenge.has("distance_m")
+
+func is_free_drive() -> bool:
+	return current_mode == GameMode.FREE_DRIVE
+
 func go_to_track_select() -> void:
 	change_scene("res://src/ui/track_select.tscn", GameState.TRACK_SELECT)
 
@@ -236,5 +306,10 @@ func store_race_results(total_time: float, best_lap: float, top_speed: float, la
 		"total_time": total_time,
 		"best_lap": best_lap,
 		"top_speed": top_speed,
-		"laps_completed": laps_completed
+		"laps_completed": laps_completed,
+		"target_laps": get_active_laps(),
+		"track_id": selected_track,
+		"car_id": selected_car,
+		"mode": current_mode,
+		"challenge": active_challenge.duplicate(true)
 	}

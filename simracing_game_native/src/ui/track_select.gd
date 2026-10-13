@@ -6,6 +6,8 @@ extends Control
 var current_track_id: String = "mountain"
 var track_list: Array[Dictionary] = []
 var card_panels: Array[PanelContainer] = []
+var weather_label: Label
+var weather_options: Array[String] = ["clear", "rain", "fog", "night"]
 
 func _ready() -> void:
 	var gm = get_node_or_null("/root/GameManager")
@@ -38,6 +40,7 @@ func _ready() -> void:
 	_update_selection()
 
 func _build_ui() -> void:
+	var gm = get_node_or_null("/root/GameManager")
 	# 1. Nền
 	var bg = UIHelpers.create_fullscreen_bg(Color(0.04, 0.05, 0.09))
 	add_child(bg)
@@ -140,6 +143,15 @@ func _build_ui() -> void:
 		lbl_diff.add_theme_color_override("font_color", UIHelpers.COLOR_TEXT_DIM)
 		cvbox.add_child(lbl_diff)
 
+		var lbl_pb = Label.new()
+		var progression = get_node_or_null("/root/ProgressionManager")
+		var key = str(t.id) + "_" + (gm.selected_car if gm else "ferrari")
+		var best_time = progression.profile.get("best_laps", {}).get(key, 0.0) if progression else 0.0
+		lbl_pb.text = "👻 Kỷ lục cục bộ: " + (UIHelpers.format_time(float(best_time)) if float(best_time) > 0.0 else "Chưa có")
+		lbl_pb.add_theme_font_size_override("font_size", 14)
+		lbl_pb.add_theme_color_override("font_color", UIHelpers.COLOR_ACCENT)
+		cvbox.add_child(lbl_pb)
+
 	# 4. Thanh điều hướng phía dưới
 	var bot_panel = PanelContainer.new()
 	bot_panel.anchors_preset = Control.PRESET_BOTTOM_WIDE
@@ -162,6 +174,20 @@ func _build_ui() -> void:
 	btn_start.pressed.connect(_on_start_pressed)
 	bot_hbox.add_child(btn_start)
 
+	var btn_weather = UIHelpers.create_styled_button("🌦️   ĐỔI THỜI TIẾT", 18, UIHelpers.COLOR_ACCENT, 250)
+	btn_weather.pressed.connect(_cycle_weather)
+	bot_hbox.add_child(btn_weather)
+	weather_label = Label.new()
+	weather_label.custom_minimum_size = Vector2(150, 0)
+	weather_label.add_theme_font_size_override("font_size", 16)
+	weather_label.add_theme_color_override("font_color", UIHelpers.COLOR_SECONDARY)
+	bot_hbox.add_child(weather_label)
+	_update_weather_label()
+
+	var btn_free = UIHelpers.create_styled_button("🌄   FREE DRIVE", 19, UIHelpers.COLOR_SUCCESS, 260)
+	btn_free.pressed.connect(_on_free_drive_pressed)
+	bot_hbox.add_child(btn_free)
+
 func _update_selection() -> void:
 	for i in range(track_list.size()):
 		var t = track_list[i]
@@ -182,4 +208,24 @@ func _on_start_pressed() -> void:
 	if gm:
 		gm.selected_track = current_track_id
 		print("[TRACK SELECT] Đã chọn đường đua: ", current_track_id)
-		gm.go_to_loading()
+		gm.start_quick_race()
+
+func _on_free_drive_pressed() -> void:
+	var gm = get_node_or_null("/root/GameManager")
+	if gm:
+		gm.start_free_drive(current_track_id)
+
+func _cycle_weather() -> void:
+	var gm = get_node_or_null("/root/GameManager")
+	if gm:
+		var current_index := weather_options.find(gm.selected_weather)
+		gm.selected_weather = weather_options[(current_index + 1) % weather_options.size()]
+	_update_weather_label()
+
+func _update_weather_label() -> void:
+	if weather_label == null:
+		return
+	var gm = get_node_or_null("/root/GameManager")
+	var current: String = str(gm.selected_weather) if gm else "clear"
+	var labels := {"clear": "☀ Quang đãng", "rain": "🌧 Mưa", "fog": "🌫 Sương mù", "night": "🌙 Ban đêm"}
+	weather_label.text = str(labels.get(current, current))

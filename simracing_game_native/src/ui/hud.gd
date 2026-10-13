@@ -76,7 +76,16 @@ var lbl_victory_stats: Label = null
 var victory_display_timer: float = 0.0
 var car_signals_connected: bool = false
 
+var control_warning: Label
+const Guidance = preload("res://src/ui/driver_guidance.gd")
+var rescue_button: Button
+var damage_notice: Label
+var damage_notice_timer := 0.0
+var damage_notice_total := 0.0
 var prev_h: bool = false
+var telemetry_visible := false
+var prev_f8 := false
+var mission_label: Label
 var speed_trap_display_timer: float = 0.0
 var flash_timer: float = 0.0
 
@@ -95,7 +104,63 @@ func _ready() -> void:
 		mini_map_draw.draw.connect(_on_mini_map_draw)
 	if help_panel:
 		help_panel.visible = false
+	control_warning = Label.new()
+	control_warning.position = Vector2(280, 200)
+	control_warning.size = Vector2(1000, 85)
+	control_warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	control_warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	control_warning.add_theme_color_override("font_color", Color(1.0, 0.8, 0.2))
+	control_warning.add_theme_color_override("font_shadow_color", Color.BLACK)
+	control_warning.add_theme_constant_override("shadow_offset_y", 2)
+	control_warning.add_theme_font_size_override("font_size", 22)
+	add_child(control_warning)
+	control_warning.position = Vector2(560, 155)
+	control_warning.size = Vector2(720, 64)
+	control_warning.add_theme_font_size_override("font_size", 18)
+	var notice_style := StyleBoxFlat.new()
+	notice_style.bg_color = Color(0.025, 0.04, 0.065, 0.92)
+	notice_style.content_margin_left = 18
+	notice_style.content_margin_right = 18
+	notice_style.content_margin_top = 12
+	notice_style.content_margin_bottom = 12
+	notice_style.corner_radius_top_left = 8
+	notice_style.corner_radius_top_right = 8
+	notice_style.corner_radius_bottom_left = 8
+	notice_style.corner_radius_bottom_right = 8
+	control_warning.add_theme_stylebox_override("normal", notice_style)
+	damage_notice = Label.new()
+	damage_notice.position = Vector2(20, 260)
+	damage_notice.add_theme_font_size_override("font_size", 17)
+	damage_notice.add_theme_color_override("font_color", Color(1.0, 0.75, 0.35))
+	damage_notice.add_theme_stylebox_override("normal", notice_style)
+	damage_notice.visible = false
+	add_child(damage_notice)
 	_setup_traffic_ui()
+	crash_banner.add_theme_stylebox_override("panel", notice_style)
+	lbl_crash.modulate = Color(1.0, 0.8, 0.5)
+	rescue_button.add_theme_color_override("font_color", Color(0.3, 0.95, 0.8))
+	$TelemetryBox.visible = false
+	$TopBar.visible = false
+	$Cluster.pivot_offset = Vector2(220, 160)
+	$Cluster.scale = Vector2(0.7, 0.7)
+	mission_label = Label.new()
+	mission_label.position = Vector2(28, 150)
+	mission_label.size = Vector2(520, 90)
+	mission_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	mission_label.add_theme_font_size_override("font_size", 18)
+	mission_label.add_theme_color_override("font_color", Color(0.85, 0.94, 0.9))
+	mission_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	mission_label.add_theme_constant_override("shadow_offset_x", 1)
+	mission_label.add_theme_constant_override("shadow_offset_y", 2)
+	add_child(mission_label)
+	var shortcuts := Label.new()
+	shortcuts.text = "F11: trợ giúp   H: còi   R: số lùi   Backspace: cứu hộ khi dừng   F8: thông số rig"
+	shortcuts.position = Vector2(28, 12)
+	shortcuts.add_theme_font_size_override("font_size", 13)
+	shortcuts.modulate = Color(0.8, 0.85, 0.88, 0.8)
+	shortcuts.add_theme_color_override("font_shadow_color", Color.BLACK)
+	shortcuts.add_theme_constant_override("shadow_offset_y", 2)
+	add_child(shortcuts)
 
 func start_countdown() -> void:
 	countdown_active = true
@@ -128,8 +193,39 @@ func init_track_points(points_3d: Array[Vector3]) -> void:
 		map_points_2d.append(Vector2(p.x, p.z))
 
 func _process(delta: float) -> void:
+	if control_warning:
+		control_warning.text = Guidance.message(car, network)
+		control_warning.visible = not control_warning.text.is_empty()
+	damage_notice_timer = maxf(0.0, damage_notice_timer - delta)
+	if damage_notice: damage_notice.visible = damage_notice_timer > 0.0 and is_instance_valid(car) and not car.is_wrecked
+	if is_instance_valid(car) and car.is_wrecked and crash_banner:
+		crash_banner.visible = true
+		lbl_crash.text = Guidance.recovery_message(car)
+		rescue_button.disabled = not car.can_request_recovery()
+	var f8 := Input.is_key_pressed(KEY_F8)
+	if f8 and not prev_f8:
+		telemetry_visible = not telemetry_visible
+		$TelemetryBox.visible = telemetry_visible
+		$TopBar.visible = telemetry_visible
+	prev_f8 = f8
+	var game = get_node_or_null("/root/GameManager")
+	if wanted_panel:
+		wanted_panel.visible = wanted_stars_count > 0
+	if speed_limit_panel:
+		speed_limit_panel.visible = game == null or game.uses_road_rules()
+		if lbl_speed_limit:
+			lbl_speed_limit.text = str(int(game.active_challenge.get("speed_limit", 80))) if game and game.current_mode == game.GameMode.CAREER else "80"
+	if mission_label and is_instance_valid(circuit) and circuit.drive_session:
+		mission_label.text = circuit.drive_session.hint
+		if is_instance_valid(car) and game and not game.is_free_drive() and not game.is_distance_challenge():
+			var route = car.lap_route
+			if route.points.size() >= 4:
+				if route.complete():
+					mission_label.text += "\nĐã đủ checkpoint • Tiếp tục về vạch đích"
+				else:
+					mission_label.text += "\nCheckpoint %d/%d • Điểm tiếp theo: %d m" % [route.next_gate - 2, route.points.size() - 2, int(car.global_position.distance_to(route.points[route.next_gate]))]
 	# 1. Phím H ẩn / hiện bảng phím tắt
-	var h_down = Input.is_key_pressed(KEY_H)
+	var h_down = Input.is_key_pressed(KEY_F11)
 	if h_down and not prev_h:
 		if help_panel:
 			help_panel.visible = not help_panel.visible
@@ -167,9 +263,13 @@ func _process(delta: float) -> void:
 
 	# 3. Đếm thời gian vòng đua từ CarBase
 	if car:
+		var gm = get_node_or_null("/root/GameManager")
 		var cur_lap = car.lap_count
 		var max_lap = car.total_laps
-		lbl_lap.text = "🏁 LAP " + str(min(cur_lap, max_lap)) + " / " + str(max_lap)
+		lbl_lap.text = "🌄 FREE DRIVE" if gm and gm.is_free_drive() else "🏁 LAP " + str(min(cur_lap, max_lap)) + " / " + str(max_lap)
+		if gm and gm.is_distance_challenge():
+			lbl_lap.text = "ROAD MASTERY · LUYỆN LÁI"
+		lbl_best_lap.visible = not (gm and (gm.is_free_drive() or gm.is_distance_challenge()))
 
 		var lap_sec = car.current_lap_time
 		var minutes = int(lap_sec / 60.0)
@@ -285,10 +385,12 @@ func _process(delta: float) -> void:
 		bar_throttle.value = network.throttle * 100.0
 
 		if network.is_hardware_connected:
-			lbl_network.text = "🟢 ETHERNET W5500: ĐÃ KẾT NỐI (" + str(network.pps) + " Hz) | XE: " + (car.car_name if is_instance_valid(car) else "")
+			var gm = get_node_or_null("/root/GameManager")
+			lbl_network.text = "🟢 ETHERNET W5500: ĐÃ KẾT NỐI (" + str(network.pps) + " Hz) | XE: " + (car.car_name if is_instance_valid(car) else "") + " | " + (gm.selected_weather.to_upper() if gm else "CLEAR")
 			lbl_network.modulate = Color(0.2, 1.0, 0.4)
 		else:
-			lbl_network.text = "🔴 BUỒNG LÁI ẢO (W/A/S/D | CẦN SỐ 1-5 | ESC TẠM DỪNG) | XE: " + (car.car_name if is_instance_valid(car) else "")
+			var gm = get_node_or_null("/root/GameManager")
+			lbl_network.text = "🔴 CHỜ RIG • UDP 9999 | XE: %s | %s" % [(car.car_name if is_instance_valid(car) else ""), (gm.selected_weather.to_upper() if gm else "CLEAR")]
 			lbl_network.modulate = Color(1.0, 0.85, 0.2)
 
 	# 10. Lực phản hồi FFB
@@ -318,6 +420,9 @@ func _process(delta: float) -> void:
 		lbl_hazard.modulate = Color(1.0, 0.25, 0.25, 1.0) if (haz and b_state) else Color(1.0, 0.25, 0.25, 0.15)
 
 func trigger_speed_trap(speed: float) -> void:
+	var gm = get_node_or_null("/root/GameManager")
+	if gm and gm.uses_road_rules():
+		return
 	speed_trap_banner.visible = true
 	speed_trap_display_timer = 4.5
 	flash_timer = 0.25
@@ -656,12 +761,20 @@ func _setup_traffic_ui() -> void:
 	crash_banner.add_child(crash_vbox)
 
 	lbl_crash = Label.new()
-	lbl_crash.text = "🚨 TAI NẠN XE NGHIÊM TRỌNG - XE ĐÃ BỊ PHÁ HỦY HOÀN TOÀN\nNhấn [R] để Gọi Xe Cứu Hộ / Đặt Lại Xe"
+	lbl_crash.text = "🚨 TAI NẠN XE NGHIÊM TRỌNG - XE ĐÃ BỊ PHÁ HỦY HOÀN TOÀN\nDừng xe, nhấn [Space / Backspace] để gọi cứu hộ"
 	lbl_crash.add_theme_font_size_override("font_size", 20)
 	lbl_crash.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl_crash.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lbl_crash.modulate = Color(1.0, 0.15, 0.15)
 	crash_vbox.add_child(lbl_crash)
+	rescue_button = Button.new()
+	rescue_button.text = "Gọi cứu hộ"
+	rescue_button.custom_minimum_size = Vector2(200, 42)
+	rescue_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	rescue_button.focus_mode = Control.FOCUS_NONE
+	rescue_button.pressed.connect(func():
+		if is_instance_valid(car): car.request_recovery())
+	crash_vbox.add_child(rescue_button)
 
 	# 6. Banner Hoàn Thành Vòng Đua (Lap Complete Banner)
 	lap_banner = PanelContainer.new()
@@ -772,6 +885,13 @@ func update_wanted_stars(stars: int) -> void:
 	else:
 		lbl_wanted_stars.modulate = Color(0.6, 0.6, 0.6)
 
+func show_damage(amount: float) -> void:
+	if damage_notice_timer <= 0.0: damage_notice_total = 0.0
+	damage_notice_total += amount
+	damage_notice_timer = 3.5
+	if damage_notice:
+		damage_notice.text = "VA CHẠM • −%.1f%% độ bền" % damage_notice_total
+
 func update_vehicle_health(hp: float) -> void:
 	if hp_bar:
 		hp_bar.value = hp
@@ -782,7 +902,7 @@ func update_vehicle_health(hp: float) -> void:
 		else:
 			hp_bar.modulate = Color(1.0, 0.15, 0.15)
 	if lbl_hp_val:
-		lbl_hp_val.text = str(int(hp)) + "%"
+		lbl_hp_val.text = "%.1f%%" % hp
 		if hp > 60.0:
 			lbl_hp_val.modulate = Color(0.2, 0.95, 0.4)
 		elif hp > 25.0:
@@ -819,7 +939,8 @@ func show_critical_crash(msg: String) -> void:
 		lbl_crash.text = msg
 
 func hide_crash_screen() -> void:
+	damage_notice_timer = 0.0
+	damage_notice_total = 0.0
 	if crash_banner:
 		crash_banner.visible = false
 		crash_banner.visible = false
-

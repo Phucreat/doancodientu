@@ -20,6 +20,7 @@ var rpm: float = 0.0
 var speed_kmh: float = 0.0
 var prev_speed_kmh: float = 0.0
 var engine_running: bool = false
+var _was_hardware_driver: bool = false
 var is_cranking: bool = false
 var current_gear: int = 0
 var ffb_torque: float = 0.0                     # -1000 .. +1000
@@ -43,6 +44,7 @@ var engine_audio: AudioStreamPlayer3D
 var screech_audio: AudioStreamPlayer3D
 var turbo_audio: AudioStreamPlayer3D
 var wind_audio: AudioStreamPlayer
+var rig_accessories: RigAccessories
 
 var headlights_on: bool = true
 var light_fl: SpotLight3D
@@ -90,14 +92,16 @@ var blinker_state: bool = false
 var blinker_audio: AudioStreamPlayer
 var rearview_cam: Camera3D
 
-var prev_l_pressed: bool = false
-var prev_r_pressed: bool = false
+var prev_rescue_pressed: bool = false
+var lap_route = preload("res://src/core/lap_route.gd").new()
 
 # 3D Cockpit Interior & Vô Lăng
 var cockpit_node: Node3D = null
 var steering_wheel_node: Node3D = null
 var cluster_speed_lbl: Label3D = null
 var cluster_gear_lbl: Label3D = null
+var speed_needle: Node3D
+var rpm_needle: Node3D
 var is_cockpit_view: bool = true
 var hood_mesh_inst: MeshInstance3D = null
 
@@ -106,7 +110,10 @@ var vehicle_health: float = 100.0
 var is_wrecked: bool = false
 var is_in_water: bool = false
 var prev_velocity: Vector3 = Vector3.ZERO
-var crash_cooldown: float = 0.0
+const ImpactDamage = preload("res://src/vehicles/impact_damage.gd")
+var _impact_contacts: Dictionary = {}
+var _impact_clock := 0.0
+var _previous_angular_velocity := Vector3.ZERO
 var startup_grace_timer: float = 3.0
 
 var crash_audio: AudioStreamPlayer3D = null
@@ -145,13 +152,19 @@ var top_speed_reached: float = 0.0
 var lap_cooldown: float = 0.0
 var prev_car_pos: Vector3 = Vector3.ZERO
 var lap_distance_traveled: float = 0.0
+var surface_grip: float = 1.0
 
 func _ready() -> void:
+	add_to_group("player_vehicle")
+	set_collision_layer_value(2, true) # Vehicle-only sensors; keep layer 1 for existing world/ray queries.
+	contact_monitor = true
+	max_contacts_reported = 16
+	continuous_cd = true
 	network = get_node_or_null("/root/RaceCircuit/NetworkManager")
 	if not network:
 		network = get_node_or_null("/root/CoastalTrack/NetworkManager")
 
-	engine_running = true
+	engine_running = false
 	rpm = idle_rpm
 	setup_car_materials()
 	setup_cockpit_interior()
@@ -160,12 +173,16 @@ func _ready() -> void:
 	setup_turbo_audio()
 	setup_wind_audio()
 	setup_lights()
+	rig_accessories = RigAccessories.new()
+	add_child(rig_accessories)
+	rig_accessories.setup(self)
 	setup_exhaust_flames()
 	setup_tire_smoke()
 	setup_exhaust_smoke()
 	setup_blinker_audio()
 	setup_rearview_mirror()
 	setup_damage_fx()
+	_apply_weather_grip()
 
 	# Mặc định ẩn vỏ ngoài CAD ở góc nhìn tài xế để chống tuyệt đối việc clipping trần xe
 	set_cockpit_view_active(true)
@@ -198,6 +215,7 @@ func activate_race() -> void:
 	lap_count = 1
 	lap_times.clear()
 	lap_distance_traveled = 0.0
+	lap_route.reset()
 	prev_car_pos = global_position
 	print("[CAR BASE] 🟢 XUẤT PHÁT! Cuộc đua chính thức bắt đầu.")
 
@@ -212,18 +230,10 @@ func check_start_line_crossing(start_pos: Vector3, start_dir: Vector3) -> bool:
 
 	lap_distance_traveled += curr_pos.distance_to(prev_car_pos)
 
-	# Tọa độ hình chiếu có dấu theo hướng tiến start_dir
-	var d_prev = (prev_car_pos - start_pos).dot(start_dir)
-	var d_curr = (curr_pos - start_pos).dot(start_dir)
-	var to_curr = curr_pos - start_pos
-	var lat_vec = to_curr - start_dir * d_curr
-	var dist_lat = lat_vec.length()
-
-	# Xe vừa cắt qua mặt phẳng vạch đích từ phía sau ra phía trước
-	var crossed = (d_prev <= 0.0 and d_curr > 0.0 and dist_lat < 24.0)
-
-	# Chỉ tính hoàn thành vòng khi đã chạy tối thiểu 200m của vòng đó và hết cooldown
-	if crossed and lap_distance_traveled > 200.0 and lap_cooldown <= 0.0:
+	lap_route.advance(prev_car_pos, curr_pos)
+	var crossed: bool = lap_route.crosses(prev_car_pos, curr_pos, start_pos, start_dir, lap_route.half_width)
+	if crossed and lap_route.complete() and lap_cooldown <= 0.0:
+		lap_route.reset()
 		lap_cooldown = 10.0
 		lap_distance_traveled = 0.0
 		var lap_time = current_lap_time
@@ -258,12 +268,16 @@ func _physics_process(delta: float) -> void:
 	if lap_cooldown > 0.0:
 		lap_cooldown -= delta
 
-	# 1. Đọc dữ liệu đầu vào từ NetworkManager hoặc Bàn phím
+	# 1. Đọc dữ liệu lái từ phần cứng qua NetworkManager
 	var input_steer: float = network.steer if is_instance_valid(network) else 0.0
 	var input_throttle: float = network.throttle if is_instance_valid(network) else 0.0
 	var input_brake: float = network.brake if is_instance_valid(network) else 0.0
 	var input_clutch: float = network.clutch if is_instance_valid(network) else 0.0
 	var target_gear: int = network.gear if is_instance_valid(network) else 0
+	input_steer = clampf(input_steer, -1.0, 1.0)
+	input_throttle = clampf(input_throttle, 0.0, 1.0)
+	input_brake = clampf(input_brake, 0.0, 1.0)
+	input_clutch = clampf(input_clutch, 0.0, 1.0)
 
 	# Khóa ga/phanh khi đang đếm ngược xuất phát 3-2-1
 	if in_countdown:
@@ -275,22 +289,26 @@ func _physics_process(delta: float) -> void:
 	# Xử lý khi xe bị tai nạn phá hủy hoàn toàn (Wrecked / Total Loss)
 	if is_wrecked:
 		input_throttle = 0.0
+		input_brake = 1.0
+		input_steer = 0.0
 		engine_running = false
 		rpm = move_toward(rpm, 0.0, 3500.0 * delta)
 		brake = 85.0
 		steering = move_toward(steering, 0.0, 4.0 * delta)
-		if crash_audio and not crash_audio.playing and engine_fire and not engine_fire.emitting:
-			engine_fire.emitting = true
 
 	# 2. Quản lý Đề nổ (Ignition & Starter) & Nhiên Liệu Xăng
+	var hardware_driver: bool = is_instance_valid(network) and network.is_hardware_connected
+	if hardware_driver and not _was_hardware_driver:
+		engine_running = false # Physical rig requires ignition + starter after connecting.
+	_was_hardware_driver = hardware_driver
 	var ign = network.ignition if is_instance_valid(network) else true
 	var start_cmd = network.engine_start if is_instance_valid(network) else false
 	if is_out_of_fuel or current_fuel <= 0.0:
 		engine_running = false
 		input_throttle = 0.0
 		is_out_of_fuel = true
-	elif ign and not is_wrecked:
-		if start_cmd or (input_throttle > 0.05 and not engine_running):
+	elif hardware_driver and ign and not is_wrecked:
+		if start_cmd:
 			engine_running = true
 			if rpm < idle_rpm:
 				rpm = idle_rpm + 500.0
@@ -309,7 +327,7 @@ func _physics_process(delta: float) -> void:
 			if not hud:
 				hud = get_node_or_null("/root/CoastalTrack/MotorsportHUD")
 			if hud and hud.has_method("show_violation"):
-				hud.show_violation("⛽ HẾT XĂNG! Xe đã tắt máy. Hãy vào Trạm Xăng hoặc nhấn [R]!")
+					hud.show_violation("⛽ HẾT XĂNG! Hãy vào trạm xăng hoặc dừng xe và nhấn [Space / Backspace] để cứu hộ.")
 
 	# 3. Tính toán vận tốc xe (+Z là chiều tiến của VehicleBody3D)
 	var forward_vec = global_transform.basis.z
@@ -329,8 +347,10 @@ func _physics_process(delta: float) -> void:
 	steering = move_toward(steering, target_steering, steer_speed * delta)
 
 	# 5. KHÍ ĐỘNG HỌC LỰC ÉP MẶT ĐƯỜNG (Aerodynamic Downforce)
-	var downforce = current_velocity.length_squared() * 1.65
-	apply_central_force(-global_transform.basis.y * downforce)
+	# Do not amplify a fall or push an overturned car away from the road.
+	if global_basis.y.dot(Vector3.UP) > 0.5 and (wheel_fl.is_in_contact() or wheel_fr.is_in_contact() or wheel_rl.is_in_contact() or wheel_rr.is_in_contact()):
+		var downforce = forward_speed * forward_speed * 1.65
+		apply_central_force(-global_transform.basis.y * downforce)
 
 	# 6. HIỆU ỨNG NGHIÊNG LẮC THÂN XE (Chassis Roll & Pitch Body Dynamics)
 	var lat_accel = -linear_velocity.dot(global_transform.basis.x)
@@ -348,12 +368,10 @@ func _physics_process(delta: float) -> void:
 	prev_speed_kmh = speed_kmh
 
 	# 7. Mô phỏng Động cơ & Côn sàn 5 số
-	current_gear = target_gear
+	current_gear = target_gear if target_gear >= 0 and target_gear < gear_ratios.size() else 0
 	var gear_ratio = gear_ratios[current_gear] if current_gear < gear_ratios.size() else 0.0
 
 	var effective_clutch = input_clutch
-	if is_instance_valid(network) and not network.is_hardware_connected and input_clutch < 0.05 and speed_kmh < 15.0 and current_gear != 0:
-		effective_clutch = clampf(1.0 - (input_throttle * 0.85 + speed_kmh / 15.0), 0.0, 1.0)
 	var clutch_engagement = 1.0 - effective_clutch
 
 	var wheel_rpm = (abs(forward_speed) / (2.0 * PI * tire_radius)) * 60.0
@@ -384,51 +402,23 @@ func _physics_process(delta: float) -> void:
 		var current_torque = max_engine_torque * health_factor * (0.6 + 0.4 * torque_curve) * input_throttle
 		drive_force = (current_torque * abs(gear_ratio) * final_drive * clutch_engagement) / tire_radius
 		if current_gear == 6:
-			drive_force = -abs(drive_force) * 1.6 # Lực lùi cực mạnh, leo dốc vượt lầy
+			drive_force = -abs(drive_force)
 		else:
 			drive_force = abs(drive_force)
 
 	engine_force = drive_force * 0.5
-	brake = input_brake * 85.0 if not in_countdown else 85.0
+	brake = 85.0 if in_countdown or is_wrecked else input_brake * 85.0 * surface_grip
 
 	# 9. Kiểm tra độ trượt lốp (Wheel Slip) để kích hoạt Khói lốp & Tiếng rít
 	var slip_speed = abs(linear_velocity.dot(global_transform.basis.x))
 	var is_burnout = (current_gear == 1 and input_throttle > 0.8 and speed_kmh < 35.0 and not in_countdown)
-	var is_drifting = (slip_speed > 3.8 and speed_kmh > 20.0)
+	var is_drifting = (slip_speed > 3.8 * surface_grip and speed_kmh > 20.0)
 	var is_hard_braking = (input_brake > 0.7 and speed_kmh > 40.0)
 
 	update_tire_effects(is_burnout or is_drifting, is_drifting or is_hard_braking, slip_speed, delta)
 
-	# 10. Kiểm tra va chạm & Gia tốc giảm tốc đột ngột (Crash Impact Detection)
-	if startup_grace_timer > 0.0:
-		startup_grace_timer -= delta
-		prev_velocity = linear_velocity
-		crash_cooldown = 0.5
-	elif crash_cooldown > 0.0:
-		crash_cooldown -= delta
-	else:
-		# Kiểm tra va chạm thực sự dựa trên độ sụt giảm vận tốc tức thời (Longitudinal deceleration)
-		var p_spd = prev_velocity.length() * 3.6
-		var forward_decel = (prev_velocity - linear_velocity).dot(forward_vec)
-		var total_speed_drop = prev_velocity.length() - linear_velocity.length()
-
-		# Chỉ kích hoạt va chạm khi có lực hãm/khựng đột ngột cực mạnh (đâm vào vật cản/xe khác)
-		# Bỏ qua các rung chấn dọc trục Y (nhún gờ đường) và lực ly tâm khi bẻ lái ôm cua
-		if p_spd > 40.0 and (forward_decel > 16.0 or total_speed_drop > 16.0):
-			crash_cooldown = 0.6
-			var impact_force = maxf(forward_decel, total_speed_drop)
-			var dmg = clampf(impact_force * 3.8, 12.0, 100.0)
-			apply_damage(dmg, global_position)
-
-			# Kiểm tra va vào xe AI hoặc xe Cảnh sát lân cận để gây hỏng hóc cho xe kia
-			var traffic_nodes = get_tree().get_nodes_in_group("traffic_vehicles")
-			for tv in traffic_nodes:
-				if is_instance_valid(tv) and tv != self:
-					if global_position.distance_to(tv.global_position) < 5.2:
-						if tv.has_method("take_crash_impact"):
-							tv.take_crash_impact(prev_velocity)
-
-	prev_velocity = linear_velocity
+	# Impact damage is evaluated from actual physics contacts.
+	startup_grace_timer = maxf(0.0, startup_grace_timer - delta)
 
 	# 11. Kiểm tra xe chạy ngoài bãi đất / cỏ (Off-road Dirt Dust FX)
 	_update_offroad_effects()
@@ -441,6 +431,7 @@ func _physics_process(delta: float) -> void:
 	# 13. Cập nhật Âm thanh Đa tầng & Ánh sáng & Lửa pô & Khói xả
 	update_engine_audio(input_throttle, delta)
 	update_wind_audio(delta)
+	rig_accessories.update_controls(delta)
 	update_lights(input_brake, delta)
 	update_exhaust_flames(delta)
 	update_exhaust_smoke(input_throttle)
@@ -452,23 +443,21 @@ func _physics_process(delta: float) -> void:
 	calculate_ffb(input_steer, delta)
 
 	# 16. Phím tắt tiện ích
-	var l_pressed = Input.is_key_pressed(KEY_L)
-	if l_pressed and not prev_l_pressed:
-		headlights_on = not headlights_on
-		if light_fl: light_fl.visible = headlights_on
-		if light_fr: light_fr.visible = headlights_on
-	prev_l_pressed = l_pressed
 
-	var r_pressed = Input.is_key_pressed(KEY_R)
-	if r_pressed and not prev_r_pressed:
-		respawn_at_start()
-	prev_r_pressed = r_pressed
+	var rescue_pressed := Input.is_key_pressed(KEY_BACKSPACE) or ((is_wrecked or is_out_of_fuel) and Input.is_key_pressed(KEY_SPACE))
+	if rescue_pressed and not prev_rescue_pressed:
+		request_recovery()
+	prev_rescue_pressed = rescue_pressed
 
 	# 15. Cập nhật Buồng Lái Tài Xế 3D & Vô Lăng Xoay Động
 	if steering_wheel_node:
 		steering_wheel_node.rotation.z = -steering * 4.2
 	if cluster_speed_lbl:
 		cluster_speed_lbl.text = str(int(speed_kmh)) + " KM/H"
+	if speed_needle:
+		speed_needle.rotation.z = deg_to_rad(130.0 - clampf(speed_kmh / 260.0, 0.0, 1.0) * 260.0)
+	if rpm_needle:
+		rpm_needle.rotation.z = deg_to_rad(130.0 - clampf(rpm / 8000.0, 0.0, 1.0) * 260.0)
 	if cluster_gear_lbl:
 		var g_str = "N" if current_gear == 0 else ("R" if current_gear == 6 else str(current_gear))
 		cluster_gear_lbl.text = "G " + g_str + " | " + str(int(rpm)) + " RPM"
@@ -476,6 +465,81 @@ func _physics_process(delta: float) -> void:
 		cockpit_node.visible = is_cockpit_view
 	if has_node("ModelInstance"):
 		$ModelInstance.visible = not is_cockpit_view
+
+
+# Godot 4.3 contact positions/normals are in world coordinates.
+func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+	_impact_clock += state.step
+	for key in _impact_contacts.keys():
+		if _impact_clock - float(_impact_contacts[key].seen) > 0.25:
+			_impact_contacts.erase(key)
+	if not is_wrecked and not in_countdown:
+		for i in range(state.get_contact_count()):
+			var collider := state.get_contact_collider_object(i)
+			if not is_instance_valid(collider): continue
+			var normal := state.get_contact_local_normal(i).normalized()
+			var point := state.get_contact_local_position(i)
+			var other_velocity := state.get_contact_collider_velocity_at_position(i)
+			var previous_at_point := prev_velocity + _previous_angular_velocity.cross(point - state.transform.origin - state.center_of_mass)
+			var relative := state.get_contact_local_velocity_at_position(i) - other_velocity
+			var before := previous_at_point - other_velocity
+			var closing := maxf(0.0, maxf(-relative.dot(normal), -before.dot(normal)))
+			var road := normal.y > 0.6 or _is_road_shape(collider, state.get_contact_collider_shape(i))
+			var upright := state.transform.basis.y.dot(Vector3.UP) > 0.5
+			if road and upright:
+				# Wheel/curb vibration and horizontal road speed are not a frontal crash.
+				closing = maxf(0.0, maxf(-relative.y, -before.y))
+			if road and startup_grace_timer > 0.0: continue
+			# Two similar cars share the velocity change in an inelastic collision.
+			if collider is CharacterBody3D: closing *= 0.5
+			var damage := ImpactDamage.amount(closing, road, upright)
+			if collider is RigidBody3D and collider.is_in_group("movable_scenery"):
+				# Light props absorb little energy; a sign is not a concrete wall.
+				damage *= clampf(collider.mass / (mass + collider.mass), 0.03, 1.0)
+			_register_impact(collider, damage, point, -normal * closing, road)
+	prev_velocity = state.linear_velocity
+	_previous_angular_velocity = state.angular_velocity
+
+func _is_road_shape(collider: Object, shape_index: int) -> bool:
+	if collider is Node and collider.is_in_group("road_surface"): return true
+	if collider is CollisionObject3D:
+		var owner_id: int = collider.shape_find_owner(shape_index)
+		var owner = collider.shape_owner_get_owner(owner_id)
+		return owner is Node and owner.has_meta("road_surface")
+	return false
+
+func _register_impact(collider: Object, damage: float, point: Vector3, transfer: Vector3, road := false) -> void:
+	# Track bodies can own both ground and barriers; ground contact must not keep
+	# a previous barrier collision alive forever.
+	var key := str(collider.get_instance_id()) + ("/road" if road else "/obstacle")
+	var previous_damage := 0.0
+	if _impact_contacts.has(key):
+		previous_damage = float(_impact_contacts[key].damage)
+	_impact_contacts[key] = {"seen": _impact_clock, "damage": maxf(damage, previous_damage)}
+	# A manifold can contain many points and persist for many frames: charge only
+	# the increase in peak severity, until the bodies have separated for 0.25 s.
+	var additional := maxf(0.0, damage - previous_damage)
+	if collider is Node and collider.is_in_group("movable_scenery") and transfer.length() > 1.0:
+		collider.call_deferred("take_crash_impact", transfer, additional)
+	if additional < 0.05: return
+	apply_damage(additional, point)
+	if collider.has_method("take_crash_impact") and not (collider is Node and collider.is_in_group("movable_scenery")):
+		collider.call_deferred("take_crash_impact", transfer, additional)
+
+# CharacterBody motion can stop before the rigid solver produces a manifold.
+# Traffic calls this ONLY for an actual move_and_slide collision with this car.
+func receive_traffic_impact(other: CharacterBody3D, incoming_velocity: Vector3, normal: Vector3, point: Vector3) -> void:
+	if is_wrecked or in_countdown: return
+	var closing := maxf(0.0, (incoming_velocity - linear_velocity).dot(normal)) * 0.5
+	_register_impact(other, ImpactDamage.amount(closing, false, true), point, -normal * closing)
+
+func _apply_weather_grip() -> void:
+	var gm = get_node_or_null("/root/GameManager")
+	var weather := str(gm.selected_weather) if gm else "clear"
+	surface_grip = 0.68 if weather == "rain" else (0.82 if weather == "fog" else 1.0)
+	for child in get_children():
+		if child is VehicleWheel3D:
+			child.wheel_friction_slip = 10.5 * surface_grip
 
 func calculate_ffb(input_steer: float, _delta: float) -> void:
 	var lat_accel = -linear_velocity.dot(global_transform.basis.x)
@@ -1077,7 +1141,7 @@ func update_lights(input_brake: float, delta: float) -> void:
 	if indicator_light_rr: indicator_light_rr.light_energy = 2.0 if right_lit else 0.0
 
 	# Tự động ngắt xi nhan khi trả lái (Auto-cancel)
-	if is_instance_valid(network):
+	if is_instance_valid(network) and not network.is_hardware_connected:
 		if network.turn_left and steering < -0.18:
 			network.turn_left = false
 		if network.turn_right and steering > 0.18:
@@ -1085,282 +1149,14 @@ func update_lights(input_brake: float, delta: float) -> void:
 
 func setup_car_materials() -> void:
 	if not has_node("ModelInstance"): return
-	var paint_mat = StandardMaterial3D.new()
-	if "Mercedes" in car_name:
-		paint_mat.albedo_color = Color(0.18, 0.19, 0.22)
-		paint_mat.metallic = 0.85
-	elif "Bugatti" in car_name:
-		paint_mat.albedo_color = Color(0.05, 0.15, 0.35) # Bugatti French Racing Blue
-		paint_mat.metallic = 0.90
-	else:
-		paint_mat.albedo_color = Color(0.88, 0.04, 0.04) # Rosso Corsa Red
-		paint_mat.metallic = 0.35
-
-	paint_mat.roughness = 0.18
-	paint_mat.clearcoat_enabled = true
-	paint_mat.clearcoat = 1.0
-	paint_mat.clearcoat_roughness = 0.08
-
-	var tire_mat = StandardMaterial3D.new()
-	tire_mat.albedo_color = Color(0.12, 0.12, 0.14)
-	tire_mat.roughness = 0.88
-	tire_mat.metallic = 0.02
-
-	var chrome_mat = StandardMaterial3D.new()
-	chrome_mat.albedo_color = Color(0.92, 0.93, 0.95)
-	chrome_mat.metallic = 0.95
-	chrome_mat.roughness = 0.12
-
-	_apply_mat_recursive($ModelInstance, paint_mat, tire_mat, chrome_mat)
-
-func _apply_mat_recursive(node: Node, paint: Material, tire: Material, chrome: Material) -> void:
-	if node is MeshInstance3D:
-		var n_name = node.name.to_lower()
-		var m_name = node.mesh.resource_name.to_lower() if node.mesh else ""
-		if "tire" in n_name or "tire" in m_name:
-			node.material_override = tire
-		elif "logo" in n_name or "wheel" in n_name or "rim" in n_name:
-			node.material_override = chrome
-		else:
-			node.material_override = paint
-	for child in node.get_children():
-		_apply_mat_recursive(child, paint, tire, chrome)
-
-# ═══════════════════════════════════════════════════════
-# 🏎️ XÂY DỰNG NỘI THẤT BUỒNG LÁI SIÊU XE 3D (3D COCKPIT)
-# ═══════════════════════════════════════════════════════
+	if "Bugatti" in car_name:
+		preload("res://src/vehicles/model_dimensions.gd").fit_length($ModelInstance, 4.65)
+	var color := Color(0.18, 0.2, 0.23)
+	if "Bugatti" in car_name: color = Color(0.04, 0.12, 0.25)
+	elif "Ferrari" in car_name: color = Color(0.5, 0.035, 0.025)
+	VehicleAppearance.apply($ModelInstance, color)
 func setup_cockpit_interior() -> void:
-	cockpit_node = Node3D.new()
-	cockpit_node.name = "CockpitInterior"
-	add_child(cockpit_node)
-
-	# 1. Táp-lô Da Alcantara Đen Mờ
-	var dash_mesh = BoxMesh.new()
-	dash_mesh.size = Vector3(1.75, 0.16, 0.68)
-	var dash_mat = StandardMaterial3D.new()
-	dash_mat.albedo_color = Color(0.10, 0.11, 0.13)
-	dash_mat.roughness = 0.88
-	dash_mat.metallic = 0.05
-	var dash_inst = MeshInstance3D.new()
-	dash_inst.mesh = dash_mesh
-	dash_inst.material_override = dash_mat
-	dash_inst.position = Vector3(0.0, 0.65, 0.45)
-	cockpit_node.add_child(dash_inst)
-
-	# Bệ táp-lô vòm che trước mặt tài xế
-	var pod_mesh = BoxMesh.new()
-	pod_mesh.size = Vector3(0.44, 0.10, 0.28)
-	var pod_inst = MeshInstance3D.new()
-	pod_inst.mesh = pod_mesh
-	pod_inst.material_override = dash_mat
-	pod_inst.position = Vector3(-0.35, 0.72, 0.38)
-	cockpit_node.add_child(pod_inst)
-
-	# 2. Cụm Đồng Hồ Kỹ Thuật Số Digital Cluster Rực Sáng
-	var cluster_bg_mesh = QuadMesh.new()
-	cluster_bg_mesh.size = Vector2(0.32, 0.14)
-	var cluster_bg_mat = StandardMaterial3D.new()
-	cluster_bg_mat.albedo_color = Color(0.02, 0.05, 0.10)
-	cluster_bg_mat.emission_enabled = true
-	cluster_bg_mat.emission = Color(0.0, 0.85, 1.0)
-	cluster_bg_mat.emission_energy_multiplier = 0.15
-	var cluster_bg_inst = MeshInstance3D.new()
-	cluster_bg_inst.mesh = cluster_bg_mesh
-	cluster_bg_inst.material_override = cluster_bg_mat
-	cluster_bg_inst.position = Vector3(-0.35, 0.73, 0.26)
-	cluster_bg_inst.rotation = Vector3(deg_to_rad(-18.0), deg_to_rad(180.0), 0)
-	cockpit_node.add_child(cluster_bg_inst)
-
-	# Chữ số Digital Speed & Gear
-	cluster_speed_lbl = Label3D.new()
-	cluster_speed_lbl.text = "0 KM/H"
-	cluster_speed_lbl.font_size = 32
-	cluster_speed_lbl.modulate = Color(0.0, 0.95, 1.0)
-	cluster_speed_lbl.position = Vector3(-0.35, 0.745, 0.255)
-	cluster_speed_lbl.rotation = Vector3(deg_to_rad(-18.0), deg_to_rad(180.0), 0)
-	cockpit_node.add_child(cluster_speed_lbl)
-
-	cluster_gear_lbl = Label3D.new()
-	cluster_gear_lbl.text = "G 1 | 900 RPM"
-	cluster_gear_lbl.font_size = 22
-	cluster_gear_lbl.modulate = Color(1.0, 0.8, 0.1)
-	cluster_gear_lbl.position = Vector3(-0.35, 0.705, 0.255)
-	cluster_gear_lbl.rotation = Vector3(deg_to_rad(-18.0), deg_to_rad(180.0), 0)
-	cockpit_node.add_child(cluster_gear_lbl)
-
-	# 3. Vô Lăng Thể Thao D-Cut 3D Xoay Động
-	steering_wheel_node = Node3D.new()
-	steering_wheel_node.name = "SteeringWheel"
-	steering_wheel_node.position = Vector3(-0.35, 0.82, 0.16)
-	steering_wheel_node.rotation = Vector3(deg_to_rad(-18.0), 0, 0)
-	cockpit_node.add_child(steering_wheel_node)
-
-	# Vành Vô Lăng (Torus Mesh)
-	var torus_mesh = TorusMesh.new()
-	torus_mesh.outer_radius = 0.175
-	torus_mesh.inner_radius = 0.145
-	torus_mesh.rings = 32
-	torus_mesh.ring_segments = 16
-	var rim_mat = StandardMaterial3D.new()
-	rim_mat.albedo_color = Color(0.15, 0.16, 0.18)
-	rim_mat.roughness = 0.65
-	rim_mat.metallic = 0.2
-	var rim_inst = MeshInstance3D.new()
-	rim_inst.mesh = torus_mesh
-	rim_inst.material_override = rim_mat
-	steering_wheel_node.add_child(rim_inst)
-
-	# Vạch Đỏ Định Tâm 12h
-	var stripe_mesh = BoxMesh.new()
-	stripe_mesh.size = Vector3(0.024, 0.045, 0.045)
-	var stripe_mat = StandardMaterial3D.new()
-	stripe_mat.albedo_color = Color(1.0, 0.1, 0.1)
-	stripe_mat.emission_enabled = true
-	stripe_mat.emission = Color(1.0, 0.1, 0.1)
-	stripe_mat.emission_energy_multiplier = 1.2
-	var stripe_inst = MeshInstance3D.new()
-	stripe_inst.mesh = stripe_mesh
-	stripe_inst.material_override = stripe_mat
-	stripe_inst.position = Vector3(0.0, 0.16, 0.0)
-	steering_wheel_node.add_child(stripe_inst)
-
-	# Hub Trung Tâm Vô Lăng & Logo Vàng
-	var hub_mesh = CylinderMesh.new()
-	hub_mesh.top_radius = 0.052
-	hub_mesh.bottom_radius = 0.052
-	hub_mesh.height = 0.035
-	var hub_mat = StandardMaterial3D.new()
-	hub_mat.albedo_color = Color(0.08, 0.09, 0.10)
-	hub_mat.roughness = 0.4
-	hub_mat.metallic = 0.8
-	var hub_inst = MeshInstance3D.new()
-	hub_inst.mesh = hub_mesh
-	hub_inst.material_override = hub_mat
-	hub_inst.rotation = Vector3(deg_to_rad(90.0), 0, 0)
-	steering_wheel_node.add_child(hub_inst)
-
-	var badge_mesh = CylinderMesh.new()
-	badge_mesh.top_radius = 0.026
-	badge_mesh.bottom_radius = 0.026
-	badge_mesh.height = 0.01
-	var badge_mat = StandardMaterial3D.new()
-	badge_mat.albedo_color = Color(1.0, 0.85, 0.1)
-	badge_mat.metallic = 0.95
-	badge_mat.roughness = 0.15
-	var badge_inst = MeshInstance3D.new()
-	badge_inst.mesh = badge_mesh
-	badge_inst.material_override = badge_mat
-	badge_inst.position = Vector3(0, 0, 0.02)
-	badge_inst.rotation = Vector3(deg_to_rad(90.0), 0, 0)
-	steering_wheel_node.add_child(badge_inst)
-
-	# 3 Chấu Kim Loại Phay Xước
-	var spoke_mesh_h = BoxMesh.new()
-	spoke_mesh_h.size = Vector3(0.13, 0.022, 0.016)
-	var spoke_mesh_v = BoxMesh.new()
-	spoke_mesh_v.size = Vector3(0.022, 0.12, 0.016)
-	var spoke_mat = StandardMaterial3D.new()
-	spoke_mat.albedo_color = Color(0.7, 0.75, 0.8)
-	spoke_mat.metallic = 0.88
-	spoke_mat.roughness = 0.25
-
-	var spoke_l = MeshInstance3D.new()
-	spoke_l.mesh = spoke_mesh_h
-	spoke_l.material_override = spoke_mat
-	spoke_l.position = Vector3(-0.085, 0.0, 0.0)
-	steering_wheel_node.add_child(spoke_l)
-
-	var spoke_r = MeshInstance3D.new()
-	spoke_r.mesh = spoke_mesh_h
-	spoke_r.material_override = spoke_mat
-	spoke_r.position = Vector3(0.085, 0.0, 0.0)
-	steering_wheel_node.add_child(spoke_r)
-
-	var spoke_b = MeshInstance3D.new()
-	spoke_b.mesh = spoke_mesh_v
-	spoke_b.material_override = spoke_mat
-	spoke_b.position = Vector3(0.0, -0.085, 0.0)
-	steering_wheel_node.add_child(spoke_b)
-
-	# Lẫy Chuyển Số Đỏ Thể Thao (Paddle Shifters)
-	var pad_mesh = BoxMesh.new()
-	pad_mesh.size = Vector3(0.038, 0.11, 0.012)
-	var pad_mat = StandardMaterial3D.new()
-	pad_mat.albedo_color = Color(0.9, 0.15, 0.15)
-	pad_mat.metallic = 0.9
-	pad_mat.roughness = 0.25
-
-	var pad_l = MeshInstance3D.new()
-	pad_l.mesh = pad_mesh
-	pad_l.material_override = pad_mat
-	pad_l.position = Vector3(-0.13, 0.035, -0.035)
-	steering_wheel_node.add_child(pad_l)
-
-	var pad_r = MeshInstance3D.new()
-	pad_r.mesh = pad_mesh
-	pad_r.material_override = pad_mat
-	pad_r.position = Vector3(0.13, 0.035, -0.035)
-	steering_wheel_node.add_child(pad_r)
-
-	# 4. Trụ A và Khung Trần Kính Lái
-	var pillar_mesh = CylinderMesh.new()
-	pillar_mesh.top_radius = 0.038
-	pillar_mesh.bottom_radius = 0.038
-	pillar_mesh.height = 0.95
-	var pillar_mat = StandardMaterial3D.new()
-	pillar_mat.albedo_color = Color(0.12, 0.13, 0.15)
-	pillar_mat.roughness = 0.85
-
-	var pill_l = MeshInstance3D.new()
-	pill_l.mesh = pillar_mesh
-	pill_l.material_override = pillar_mat
-	pill_l.position = Vector3(-0.80, 1.05, 0.10)
-	pill_l.rotation = Vector3(deg_to_rad(-25.0), 0, deg_to_rad(-12.0))
-	cockpit_node.add_child(pill_l)
-
-	var pill_r = MeshInstance3D.new()
-	pill_r.mesh = pillar_mesh
-	pill_r.material_override = pillar_mat
-	pill_r.position = Vector3(0.80, 1.05, 0.10)
-	pill_r.rotation = Vector3(deg_to_rad(-25.0), 0, deg_to_rad(12.0))
-	cockpit_node.add_child(pill_r)
-
-	# 5. Gương Chiếu Hậu Trong Xe
-	var mirror_mesh = BoxMesh.new()
-	mirror_mesh.size = Vector3(0.25, 0.065, 0.035)
-	var mirror_inst = MeshInstance3D.new()
-	mirror_inst.mesh = mirror_mesh
-	mirror_inst.material_override = pillar_mat
-	mirror_inst.position = Vector3(0.0, 1.18, 0.15)
-	cockpit_node.add_child(mirror_inst)
-
-	# 6. Nắp Capo Phía Trước
-	var hood_mesh = BoxMesh.new()
-	hood_mesh.size = Vector3(1.78, 0.22, 2.05)
-	var hood_mat = StandardMaterial3D.new()
-	if "Mercedes" in car_name:
-		hood_mat.albedo_color = Color(0.18, 0.19, 0.22)
-		hood_mat.metallic = 0.85
-	elif "Bugatti" in car_name:
-		hood_mat.albedo_color = Color(0.05, 0.15, 0.35)
-		hood_mat.metallic = 0.90
-	else:
-		hood_mat.albedo_color = Color(0.88, 0.04, 0.04)
-		hood_mat.metallic = 0.4
-	hood_mat.roughness = 0.18
-	hood_mat.clearcoat_enabled = true
-	hood_mat.clearcoat = 1.0
-
-	hood_mesh_inst = MeshInstance3D.new()
-	hood_mesh_inst.mesh = hood_mesh
-	hood_mesh_inst.material_override = hood_mat
-	hood_mesh_inst.position = Vector3(0.0, 0.58, 1.35)
-	cockpit_node.add_child(hood_mesh_inst)
-
-# ═══════════════════════════════════════════════════════════════════
-# 💥 HỆ THỐNG ĐỘ BỀN, BIẾN DẠNG, TAI NẠN VÀ CỨU HỘ XE (DAMAGE & CRASH)
-# ═══════════════════════════════════════════════════════════════════
-
+	CockpitBuilder.build(self)
 func setup_damage_fx() -> void:
 	# 1. Khói trắng hơi nước két tản nhiệt rò rỉ (mờ nhẹ, vị trí mũi xe thấp)
 	engine_steam = GPUParticles3D.new()
@@ -1581,7 +1377,7 @@ func _setup_splash_audio() -> void:
 	add_child(splash_audio)
 
 func apply_damage(amount: float, _impact_point: Vector3 = Vector3.ZERO) -> void:
-	if startup_grace_timer > 0.0 or is_wrecked: return
+	if is_wrecked or not is_finite(amount) or amount <= 0.0: return
 	vehicle_health = max(0.0, vehicle_health - amount)
 	print("[CAR BASE] 💥 Va chạm! Trừ ", int(amount), "% độ bền -> Còn: ", int(vehicle_health), "%")
 
@@ -1595,27 +1391,29 @@ func apply_damage(amount: float, _impact_point: Vector3 = Vector3.ZERO) -> void:
 		hud = get_node_or_null("/root/CoastalTrack/MotorsportHUD")
 	if hud and hud.has_method("update_vehicle_health"):
 		hud.update_vehicle_health(vehicle_health)
+		if hud.has_method("show_damage"): hud.show_damage(amount)
 
 	if vehicle_health < 65.0 and engine_steam:
 		engine_steam.emitting = true
 
-	if vehicle_health <= 0.0 or amount >= 60.0:
+	if vehicle_health <= 0.0:
 		is_wrecked = true
 		vehicle_health = 0.0
 		engine_running = false
 		rpm = 0.0
 		if engine_fire:
-			engine_fire.emitting = true
+			engine_fire.emitting = not is_in_water
 		if hood_mesh_inst:
 			hood_mesh_inst.position = Vector3(0.0, 0.82, 1.25)
 			hood_mesh_inst.rotation = Vector3(deg_to_rad(-18.0), deg_to_rad(6.0), deg_to_rad(-10.0))
 		print("[CAR BASE] 🚨 TAI NẠN XE NGHIÊM TRỌNG! Xe đã bị phá hủy hoàn toàn.")
 		if hud and hud.has_method("show_critical_crash"):
-			hud.show_critical_crash("🚨 TAI NẠN XE NGHIÊM TRỌNG - XE ĐÃ BỊ PHÁ HỦY HOÀN TOÀN\nNhấn [R] để Gọi Xe Cứu Hộ / Đặt Lại Xe")
+			hud.show_critical_crash("🚨 TAI NẠN XE NGHIÊM TRỌNG - XE ĐÃ BỊ PHÁ HỦY HOÀN TOÀN\nDừng xe, nhấn [Space / Backspace] để Gọi Xe Cứu Hộ / Đặt Lại Xe")
 
 func plunge_into_water() -> void:
 	if startup_grace_timer > 0.0 or is_in_water: return
 	is_in_water = true
+	if engine_fire: engine_fire.emitting = false
 	is_wrecked = true
 	vehicle_health = 0.0
 	engine_running = false
@@ -1636,14 +1434,26 @@ func plunge_into_water() -> void:
 	if hud and hud.has_method("update_vehicle_health"):
 		hud.update_vehicle_health(0.0)
 	if hud and hud.has_method("show_critical_crash"):
-		hud.show_critical_crash("🌊 XE RƠI XUỐNG SÔNG - CHÌM DƯỚI NƯỚC HỎNG TOÀN BỘ!\nNhấn [R] để Trục Vớt & Cứu Hộ Xe")
+		hud.show_critical_crash("🌊 XE RƠI XUỐNG SÔNG - CHÌM DƯỚI NƯỚC HỎNG TOÀN BỘ!\nDừng xe, nhấn [Space / Backspace] để Trục Vớt & Cứu Hộ Xe")
 	print("[CAR BASE] 🌊 Xe rơi xuống sông! Chìm dưới nước và hỏng hoàn toàn.")
 
+func can_request_recovery() -> bool:
+	return linear_velocity.length() < 1.4
+
+func request_recovery() -> bool:
+	if not can_request_recovery(): return false
+	respawn_at_start()
+	return true
+
 func respawn_at_start() -> void:
+	lap_route.reset()
+	lap_distance_traveled = 0.0
 	print("[CAR BASE] 🔄 Gọi Cứu Hộ / Đặt Lại Xe...")
 	var circuit = get_node_or_null("/root/RaceCircuit")
 	if not circuit:
 		circuit = get_node_or_null("/root/CoastalTrack")
+	if circuit and circuit.drive_session:
+		circuit.drive_session.reset_count += 1
 
 	var spawn_pos = Vector3(0, 0.45, 0)
 	var spawn_dir = Vector3(0, 0, 1)
@@ -1654,11 +1464,14 @@ func respawn_at_start() -> void:
 		spawn_pos = (p1 + p2) * 0.5 + Vector3(0, 0.45, 0)
 		spawn_dir = (p2 - p1).normalized()
 
-	global_position = spawn_pos
-	look_at(spawn_pos + spawn_dir, Vector3.UP)
+	global_position = spawn_pos + spawn_dir.cross(Vector3.UP).normalized() * 2.8
+	look_at(global_position + spawn_dir, Vector3.UP, true)
+	prev_car_pos = global_position
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
 	prev_velocity = Vector3.ZERO
+	_previous_angular_velocity = Vector3.ZERO
+	_impact_contacts.clear()
 
 	# Phục hồi 100% tình trạng xe & Bình xăng đầy
 	vehicle_health = 100.0
@@ -1667,7 +1480,11 @@ func respawn_at_start() -> void:
 	is_wrecked = false
 	is_in_water = false
 	startup_grace_timer = 2.0
-	engine_running = true
+	engine_running = false
+	if is_instance_valid(network) and network.is_hardware_connected:
+		network.control_hold = true
+		network.reconnect_ready = false
+		network._hold_controls()
 	rpm = idle_rpm
 	current_gear = 1
 	off_track_timer = 0.0
@@ -1680,7 +1497,7 @@ func respawn_at_start() -> void:
 
 	# Khôi phục nắp Capo nguyên vẹn
 	if hood_mesh_inst:
-		hood_mesh_inst.position = Vector3(0.0, 0.58, 1.35)
+		hood_mesh_inst.position = Vector3(0.0, 0.54, 1.55)
 		hood_mesh_inst.rotation = Vector3.ZERO
 
 	var hud = get_node_or_null("/root/RaceCircuit/MotorsportHUD")
@@ -1697,7 +1514,3 @@ func refuel(amount: float) -> void:
 	is_refueling = true
 	current_fuel = minf(fuel_capacity, current_fuel + amount)
 	is_out_of_fuel = false
-	if current_fuel > 2.0 and not is_wrecked:
-		engine_running = true
-
-

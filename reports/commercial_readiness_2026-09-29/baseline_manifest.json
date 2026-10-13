@@ -1,0 +1,38 @@
+[
+  {
+    "Path": "simracing_game_native/src/core/network_manager.gd",
+    "Bytes": 14167,
+    "LastWriteTime": "2026-09-21T18:20:56",
+    "SHA256": "4916B10A428B4D4E3F11AC02ECA30E172C2DF4283A99C5121E1AC767322398D8"
+  },
+  {
+    "Path": "simracing_game_native/src/vehicles/car_base.gd",
+    "Bytes": 58353,
+    "LastWriteTime": "2026-09-21T18:30:59",
+    "SHA256": "E727D1AA8C144A61C4094B8B114E4BEFE2F929E7D433C21C087CD46C800C8964"
+  },
+  {
+    "Path": "simracing_game_native/src/core/progression_manager.gd",
+    "Bytes": 3832,
+    "LastWriteTime": "2026-09-20T16:46:59",
+    "SHA256": "28A031D33CA8205769135849623601DE614823C48F9D45CF536D729EBD9B5211"
+  },
+  {
+    "Path": "simracing_game_native/src/core/game_manager.gd",
+    "Bytes": 11290,
+    "LastWriteTime": "2026-09-20T19:02:20",
+    "SHA256": "DB2617DA6C0BB4A28FDB61F0C65946F2A336FD2E8C26E40A144C44E0106B3AA8"
+  },
+  {
+    "Path": "build/SimRacingRig/SimRacingRig.pck",
+    "Bytes": 256908144,
+    "LastWriteTime": "2026-09-21T18:31:05",
+    "SHA256": "0CC7B037C4D32C5D17EFAECB783AA59F35BD76D2AE9D06B7BE6A841D479065C9"
+  },
+  {
+    "Path": "build/RoadMastery/RoadMastery.pck",
+    "Bytes": 256902640,
+    "LastWriteTime": "2026-09-21T14:01:27",
+    "SHA256": "96E012FE5E603EE405EC8A354634F6F39D6A7ECD245BFE340B626829AD625356"
+  }
+]

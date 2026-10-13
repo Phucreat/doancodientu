@@ -1,0 +1,59 @@
+[
+  {
+    "suite": "foundation",
+    "passed": true,
+    "exitCode": 0,
+    "seconds": 4.14,
+    "log": "D:\\project\\simracing\\reports\\surface_0_3_1\\regression_final\\foundation.log"
+  },
+  {
+    "suite": "foundation_routes",
+    "passed": true,
+    "exitCode": 0,
+    "seconds": 10.39,
+    "log": "D:\\project\\simracing\\reports\\surface_0_3_1\\regression_final\\foundation_routes.log",
+    "retestedAfterSkyLifecycleFix": true
+  },
+  {
+    "suite": "rig_protocol",
+    "passed": true,
+    "exitCode": 0,
+    "seconds": 3.31,
+    "log": "D:\\project\\simracing\\reports\\surface_0_3_1\\regression_final\\rig_protocol.log"
+  },
+  {
+    "suite": "rig_engine",
+    "passed": true,
+    "exitCode": 0,
+    "seconds": 3.67,
+    "log": "D:\\project\\simracing\\reports\\surface_0_3_1\\regression_final\\rig_engine.log"
+  },
+  {
+    "suite": "rig_accessories",
+    "passed": true,
+    "exitCode": 0,
+    "seconds": 4.75,
+    "log": "D:\\project\\simracing\\reports\\surface_0_3_1\\regression_final\\rig_accessories.log"
+  },
+  {
+    "suite": "physics_regressions",
+    "passed": true,
+    "exitCode": 0,
+    "seconds": 47.9,
+    "log": "D:\\project\\simracing\\reports\\surface_0_3_1\\regression_final\\physics_regressions.log"
+  },
+  {
+    "suite": "traffic_lanes",
+    "passed": true,
+    "exitCode": 0,
+    "seconds": 6.72,
+    "log": "D:\\project\\simracing\\reports\\surface_0_3_1\\regression_final\\traffic_lanes.log"
+  },
+  {
+    "suite": "traffic_following",
+    "passed": true,
+    "exitCode": 0,
+    "seconds": 6.39,
+    "log": "D:\\project\\simracing\\reports\\surface_0_3_1\\regression_final\\traffic_following.log"
+  }
+]

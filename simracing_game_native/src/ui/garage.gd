@@ -190,10 +190,14 @@ func _update_car_display() -> void:
 	if car_list.is_empty():
 		return
 	var c = car_list[current_index]
+	var progression = get_node_or_null("/root/ProgressionManager")
+	var required_stars := int(c.get("required_stars", 0))
+	var unlocked: bool = progression == null or progression.get_stars() >= required_stars
 
 	lbl_country.text = c.country
 	lbl_car_name.text = c.name
-	lbl_car_subtitle.text = c.subtitle
+	lbl_car_subtitle.text = str(c.subtitle) if unlocked else str(c.subtitle) + "  |  🔒 CẦN %d★ CAREER" % required_stars
+	lbl_car_name.modulate = Color.WHITE if unlocked else Color(0.55, 0.55, 0.6)
 
 	lbl_power.text = "• Công suất tối đa: " + str(c.power_hp) + " Mã lực (HP)"
 	lbl_torque.text = "• Mô-men xoắn: " + str(c.torque_nm) + " Nm"
@@ -227,6 +231,11 @@ func _next_car() -> void:
 func _select_car() -> void:
 	var chosen = car_list[current_index]
 	var gm = get_node_or_null("/root/GameManager")
+	var progression = get_node_or_null("/root/ProgressionManager")
+	var required_stars := int(chosen.get("required_stars", 0))
+	if progression and progression.get_stars() < required_stars:
+		lbl_car_subtitle.text = "🔒 Xe chưa mở khóa — cần %d★ Career" % required_stars
+		return
 	if gm:
 		gm.selected_car = chosen.id
 		print("[GARAGE] Đã chọn xe: ", chosen.name)

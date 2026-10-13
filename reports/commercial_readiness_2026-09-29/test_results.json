@@ -1,0 +1,37 @@
+[
+  {
+    "Test": "test_rig_protocol",
+    "ExitCode": 0,
+    "FailedAssertion": false
+  },
+  {
+    "Test": "test_rig_engine",
+    "ExitCode": 0,
+    "FailedAssertion": false
+  },
+  {
+    "Test": "test_rig_accessories",
+    "ExitCode": 0,
+    "FailedAssertion": false
+  },
+  {
+    "Test": "test_physics_regressions",
+    "ExitCode": 0,
+    "FailedAssertion": false
+  },
+  {
+    "Test": "test_traffic_lanes",
+    "ExitCode": 0,
+    "FailedAssertion": false
+  },
+  {
+    "Test": "test_traffic_following",
+    "ExitCode": 0,
+    "FailedAssertion": false
+  },
+  {
+    "Test": "qa_probes_observations",
+    "ExitCode": 0,
+    "FailedAssertion": false
+  }
+]

@@ -29,23 +29,23 @@ func _build_ui() -> void:
 	left_margin.anchor_bottom = 1.0
 	left_margin.offset_right = 580.0
 	left_margin.add_theme_constant_override("margin_left", 60)
-	left_margin.add_theme_constant_override("margin_top", 80)
-	left_margin.add_theme_constant_override("margin_bottom", 60)
+	left_margin.add_theme_constant_override("margin_top", 40)
+	left_margin.add_theme_constant_override("margin_bottom", 30)
 	add_child(left_margin)
 
 	var main_vbox = VBoxContainer.new()
-	main_vbox.add_theme_constant_override("separation", 24)
+	main_vbox.add_theme_constant_override("separation", 12)
 	left_margin.add_child(main_vbox)
 
 	# Header / Logo
 	var title = Label.new()
 	title.text = "SIMRACING PRO"
-	title.add_theme_font_size_override("font_size", 54)
+	title.add_theme_font_size_override("font_size", 46)
 	title.add_theme_color_override("font_color", UIHelpers.COLOR_SECONDARY)
 	main_vbox.add_child(title)
 
 	var subtitle = Label.new()
-	subtitle.text = "FORZA HORIZON SIMULATION 3D\n5-SPEED MANUAL & ETHERNET HARDWARE"
+	subtitle.text = "ROAD MASTERY\nLuyện lái · Hành trình · Time Trial"
 	subtitle.add_theme_font_size_override("font_size", 16)
 	subtitle.add_theme_color_override("font_color", UIHelpers.COLOR_TEXT_DIM)
 	main_vbox.add_child(subtitle)
@@ -55,13 +55,17 @@ func _build_ui() -> void:
 
 	# Khoảng đệm
 	var spacer1 = Control.new()
-	spacer1.custom_minimum_size = Vector2(0, 20)
+	spacer1.custom_minimum_size = Vector2(0, 8)
 	main_vbox.add_child(spacer1)
 
 	# Các nút hành động chính
-	var btn_play = UIHelpers.create_styled_button("🏁   BẮT ĐẦU ĐUA (QUICK RACE)", 22, UIHelpers.COLOR_PRIMARY, 420)
+	var btn_play = UIHelpers.create_styled_button("🏁   TIME TRIAL · ĐƯỜNG ĐÓNG", 22, UIHelpers.COLOR_PRIMARY, 420)
 	btn_play.pressed.connect(_on_quick_race_pressed)
 	main_vbox.add_child(btn_play)
+
+	var btn_career = UIHelpers.create_styled_button("🎓   ROAD MASTERY CAREER", 22, UIHelpers.COLOR_SUCCESS, 420)
+	btn_career.pressed.connect(_on_career_pressed)
+	main_vbox.add_child(btn_career)
 
 	var btn_garage = UIHelpers.create_styled_button("🚗   GARAGE (CHỌN XE 3D)", 22, UIHelpers.COLOR_ACCENT, 420)
 	btn_garage.pressed.connect(_on_garage_pressed)
@@ -70,6 +74,10 @@ func _build_ui() -> void:
 	var btn_track = UIHelpers.create_styled_button("🗺️   CHỌN ĐƯỜNG ĐUA (MAPS)", 22, UIHelpers.COLOR_SECONDARY, 420)
 	btn_track.pressed.connect(_on_track_pressed)
 	main_vbox.add_child(btn_track)
+
+	var btn_settings = UIHelpers.create_styled_button("🎛️   CALIBRATION & FFB", 20, UIHelpers.COLOR_SUCCESS, 420)
+	btn_settings.pressed.connect(_on_settings_pressed)
+	main_vbox.add_child(btn_settings)
 
 	var btn_quit = UIHelpers.create_styled_button("🚪   THOÁT GAME", 22, UIHelpers.COLOR_DANGER, 420)
 	btn_quit.pressed.connect(_on_quit_pressed)
@@ -108,8 +116,22 @@ func _build_ui() -> void:
 	feat_title.add_theme_font_size_override("font_size", 22)
 	feat_title.add_theme_color_override("font_color", UIHelpers.COLOR_SECONDARY)
 	right_vbox.add_child(feat_title)
+	var progression = get_node_or_null("/root/ProgressionManager")
+	if progression:
+		var profile := Label.new()
+		profile.text = "🏅 HỒ SƠ TAY LÁI: CẤP %d  •  %d XP  •  %d CR  •  %d ★" % [progression.get_level(), int(progression.profile.get("driver_xp", 0)), progression.get_credits(), progression.get_stars()]
+		profile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if not progression.save_error.is_empty():
+			profile.text += "\n⚠ " + progression.save_error
+		elif progression.recovered_backup:
+			profile.text += "\nĐã khôi phục hồ sơ từ bản lưu dự phòng."
+		profile.add_theme_font_size_override("font_size", 16)
+		profile.add_theme_color_override("font_color", UIHelpers.COLOR_SUCCESS)
+		right_vbox.add_child(profile)
 
 	var features = [
+		"🎓  Career Road Mastery, đánh giá kỹ năng, XP, Credit và thành tích lưu cục bộ",
+		"👻  Ghost vòng chạy tốt nhất & bảng kỷ lục theo xe / đường đua",
 		"🏎️  3 Siêu Xe Hạng Nặng: Ferrari F40, Mercedes W210, Bugatti Centodieci",
 		"🛣️  2 Bản Đồ Tuyệt Đẹp: Đèo Sơn Cước 3.5km & Đại Lộ Ven Biển 2.8km",
 		"⏱️  Cổng Bắn Tốc Độ Forza Speed Trap & Đếm Vòng Đua Lap Timer",
@@ -129,7 +151,12 @@ func _build_ui() -> void:
 func _on_quick_race_pressed() -> void:
 	var gm = get_node_or_null("/root/GameManager")
 	if gm:
-		gm.go_to_loading()
+		gm.start_quick_race()
+
+func _on_career_pressed() -> void:
+	var gm = get_node_or_null("/root/GameManager")
+	if gm:
+		gm.go_to_career()
 
 func _on_garage_pressed() -> void:
 	var gm = get_node_or_null("/root/GameManager")
@@ -140,6 +167,11 @@ func _on_track_pressed() -> void:
 	var gm = get_node_or_null("/root/GameManager")
 	if gm:
 		gm.go_to_track_select()
+
+func _on_settings_pressed() -> void:
+	var gm = get_node_or_null("/root/GameManager")
+	if gm:
+		gm.go_to_rig_settings()
 
 func _on_quit_pressed() -> void:
 	get_tree().quit()
