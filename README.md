@@ -11,6 +11,18 @@ ESP32-WROOM32 qua UART. Game có Career, Time Trial/Quick Race, Free Drive,
 hai tuyến đèo/ven biển, traffic, thời tiết, lưu tiến trình và hiệu chỉnh rig.
 Chất lượng hình ảnh/vật lý còn đang phát triển; xem mục công việc tiếp theo.
 
+## Phần mềm mô phỏng Unity 3D và màn hình (cập nhật 05/12/2026)
+
+- `unity3d_simracing/` là **submodule** trỏ tới repo
+  [Unity3D-SimRacing](https://github.com/nguyenhoangkhanh19082005-collab/Unity3D-SimRacing)
+  (Unity 6000.6.5f1 / URP, khoảng 2,2 GB asset dùng Git LFS nên không chép thẳng vào repo này).
+  Lấy về bằng `git submodule update --init unity3d_simracing` rồi `git lfs pull` trong thư mục đó.
+  Repo này đang **private**: cần chủ repo mời tài khoản GitHub của bạn trước.
+  Chạy game: `unity3d_simracing/Chay_SimRacing_Unity.bat`; hướng dẫn buồng lái: `HUONG_DAN_BUONG_LAI.md` trong submodule.
+- `firmware-Arduino IDE/TouchscreenWroom/` đã cập nhật bản màn hình đang chạy trên rig:
+  **chỉ hiển thị** (cảm ứng XPT2046 hỏng phần cứng nên đã bỏ phần cảm ứng), UART **RX = IO22, TX = IO27** trên cổng CN1
+  (đã xác nhận bằng sniffer ngày 02/12/2026). `RigProtocol.h` giống hệt bản của ControlBoxS3.
+
 ## 1. Tiếp nhận và chạy lần đầu
 
 1. Nhận toàn bộ source, đặc biệt `simracing_game_native/assets/models/*.glb`.
@@ -47,6 +59,7 @@ Không tự mở/lưu dự án bằng Godot mới hơn trước khi kiểm chứ
 | `simracing_game_native/src/ui/`, `src/camera/` | Menu, HUD, career, calibration và camera |
 | `simracing_game_native/src/test_*.gd` | Kiểm thử; giữ để bảo trì, được loại khỏi gói export |
 | `simracing_game_native/assets/models/` | Model GLB dùng trực tiếp trong game |
+| `unity3d_simracing/` | Submodule: phần mềm mô phỏng Unity 3D đang dùng với buồng lái (xem mục đầu README) |
 | `firmware-Arduino IDE/` | Hai sketch chính, cấu hình, protocol và test C++ |
 | `tools/` | Build, regression, giả lập/thu UDP và chuyển model CAD |
 | `mechanical/`, `pcb/` | Thiết kế cơ khí, file in 3D/CAD, Gerber PCB; giữ cho nhóm phần cứng |

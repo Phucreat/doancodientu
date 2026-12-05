@@ -7,7 +7,7 @@ Bộ này tích hợp với **game Godot trong `simracing_game_native`** và sơ
 **Mở hai sketch riêng:**
 
 - `ControlBoxS3/ControlBoxS3.ino`: ESP32-S3 + W5500 + MCP23017 + encoder + BTS7960.
-- `TouchscreenWroom/TouchscreenWroom.ino`: ESP32 WROOM32 + TFT ILI9341 + XPT2046.
+- `TouchscreenWroom/TouchscreenWroom.ino`: ESP32 WROOM32 + TFT ILI9341. **Từ 05/12/2026 là bản chỉ hiển thị**: cảm ứng XPT2046 hỏng phần cứng (Z/IRQ không phản hồi) nên màn hình không gửi START/HAZARD/CENTER/ARM; chỉ gửi HEARTBEAT và một lệnh STOP khi kết nối lại. UART RX = IO22, TX = IO27 (cổng CN1). Các bước "giữ CENTER/ARM trên màn hình" ở mục 4 không còn áp dụng với bản này.
 
 Mỗi sketch có `Config.h` và `RigProtocol.h` đi kèm. Giữ nguyên cả thư mục khi chép sang máy khác. File thử `manhinhcamung.ino` được giữ nguyên để đối chiếu.
 
@@ -85,8 +85,8 @@ Firmware mới vẫn dùng TFT_eSPI và XPT2046 nhưng vẽ trực tiếp qua sp
 
 | Dây | Đầu Control Box | Đầu WROOM32 đề xuất |
 |---|---|---|
-| Dữ liệu tới màn hình | TX GPIO39 | RX GPIO27 |
-| Dữ liệu về hộp | RX GPIO40 | TX GPIO22 |
+| Dữ liệu tới màn hình | TX GPIO39 | RX GPIO22 (đổi 02/12/2026, xác nhận bằng sniffer) |
+| Dữ liệu về hộp | RX GPIO40 | TX GPIO27 |
 | Mass | GND | GND |
 | Nguồn | 5 V đã ổn áp | Chân 5V/VIN phù hợp board màn hình |
 
