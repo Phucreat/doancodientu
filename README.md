@@ -48,6 +48,7 @@ Không tự mở/lưu dự án bằng Godot mới hơn trước khi kiểm chứ
 | `simracing_game_native/src/test_*.gd` | Kiểm thử; giữ để bảo trì, được loại khỏi gói export |
 | `simracing_game_native/assets/models/` | Model GLB dùng trực tiếp trong game |
 | `firmware-Arduino IDE/` | Hai sketch chính, cấu hình, protocol và test C++ |
+| `software-unity/` | Submodule: bản game Unity 6 (Software), repo riêng, xem mục 9 |
 | `tools/` | Build, regression, giả lập/thu UDP và chuyển model CAD |
 | `mechanical/`, `pcb/` | Thiết kế cơ khí, file in 3D/CAD, Gerber PCB; giữ cho nhóm phần cứng |
 | `ASSET_INBOX/` | Nơi nhận asset gốc và yêu cầu bổ sung tài sản, chưa phải asset runtime |
@@ -195,3 +196,38 @@ và xác nhận người nhận có đủ GLB. Các file source mới chưa comm
 
 Lịch sử trong `docs/history/`, `reports/` và `báo cáo/` có thể nhắc tên build/đường dẫn
 đã bỏ. README này là điểm bắt đầu hiện tại; code/config là căn cứ khi có khác biệt.
+
+## 9. Phần Software bản Unity (`software-unity/`)
+
+`software-unity/` là **git submodule** trỏ tới repo
+`nguyenhoangkhanh19082005-collab/Unity3D-SimRacing`. Đây là bản game viết lại bằng
+**Unity 6000.6.5f1**, dùng cùng giao thức rig (input 28 byte, feedback 16 byte,
+UDP 9999, S3 `192.168.1.150`, PC `192.168.1.100`). Không gộp file vào repo nhóm
+vì project có khoảng 1,9 GB asset Git LFS (gói đường đua và mesh), cộng bản build
+Windows đã đóng gói sẵn.
+
+Repo Unity là **private**: chủ repo mời tài khoản GitHub của thành viên làm
+collaborator trước. Clone repo nhóm không tự tải submodule; ai cần mới chạy:
+
+```powershell
+git lfs install
+git submodule update --init software-unity
+cd software-unity
+git lfs pull
+```
+
+- Chạy ngay không cần Unity: `software-unity/SimRacing-Windows/SimRacing.exe`
+  hoặc `Chay_SimRacing_Unity.bat`.
+- Mở source: `Mo_Du_An_Unity.bat` (Unity Hub, bản 6000.6.5f1).
+- Cấu hình mạng buồng lái: `Thiet_Lap_Mang_Buong_Lai.bat` (chạy quyền admin).
+- Hướng dẫn: `README.md`, `HUONG_DAN_BUONG_LAI.md`, `VERIFICATION.md` trong submodule.
+- Kiểm thử tự động: `SimRacing.exe --verify` ghi kết quả vào `Verification/`.
+
+Sửa game Unity thì commit/push trong repo Unity, sau đó cập nhật con trỏ submodule
+ở repo nhóm bằng một nhánh + Pull Request như mục CONTRIBUTING:
+
+```powershell
+cd software-unity; git pull; cd ..
+git add software-unity
+git commit -m "Update Unity software"
+```

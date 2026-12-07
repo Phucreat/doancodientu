@@ -1,0 +1,3 @@
+[submodule "software-unity"]
+	path = software-unity
+	url = https://github.com/nguyenhoangkhanh19082005-collab/Unity3D-SimRacing.git
