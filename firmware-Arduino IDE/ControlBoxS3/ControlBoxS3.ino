@@ -5,6 +5,7 @@
 #include <EthernetUdp.h>
 #include <esp_task_wdt.h>
 #include <esp_system.h>
+#include <soc/gpio_reg.h>
 #include "Config.h"
 #include "RigProtocol.h"
 #if !defined(CONFIG_IDF_TARGET_ESP32S3)
@@ -30,16 +31,33 @@ bool ethernetReady=false, udpReady=false;
 RTC_DATA_ATTR uint32_t lastStage=0;
 enum : uint32_t { ST_BOOT=1, ST_ETH_INIT, ST_UDP_INIT, ST_LINK, ST_UART_RX, ST_UDP_RX, ST_INPUT, ST_MOTOR, ST_UDP_TX, ST_UART_TX, ST_IDLE };
 uint32_t txOK=0,txFailed=0;
-uint8_t w5500Version=0, i2cAckMask=0;
-bool hazard=false, haveFeedback=false, haveHeartbeat=false, haveCommand=false;
+uint8_t w5500Version=0, i2cAckMask=0, mcpAddr=0x20;
+int activeSDA=I2C_SDA, activeSCL=I2C_SCL;
+bool hazard=false, ignitionLatched=true, haveFeedback=false, haveHeartbeat=false, haveCommand=false;
 uint32_t lastFeedback=0,lastHeartbeat=0,lastCommandTime=0,starterUntil=0;
 uint16_t lastCommand=0, dashSequence=0, stableSwitches=0;
 uint8_t commandResult=0;
 int applied=0;
 uint16_t rawThrottle=0,rawBrake=0,rawClutch=0;
+uint8_t fallbackGear=0;
+uint8_t latchedGear=0;       // Gear persists across switch release and MCP read faults.
+uint8_t mcpReadFailures=0;   // Ignore brief I2C read glitches before declaring MCP offline.
+uint32_t mcpRetryAt=0;       // Retry MCP initialization periodically if it goes offline.
+int8_t prevJoyShift=0;
 
+// Encoder: timer-sampled, debounced quadrature (replaces the per-edge GPIO interrupt).
+// Each channel's level must stay equal for ENCODER_STABLE_SAMPLES samples before it is accepted.
+hw_timer_t* encoderTimer=nullptr;
+volatile uint8_t encRawA=0, encRawB=0, encCountA=0, encCountB=0, encStableA=0, encStableB=0;
+static inline uint8_t IRAM_ATTR encoderPin(int pin) { return (REG_READ(GPIO_IN_REG)>>pin)&1; } // GPIO15/16 < 32
 void IRAM_ATTR encoderISR() {
-  uint8_t state=(digitalRead(ENCODER_A)<<1)|digitalRead(ENCODER_B);
+  uint8_t a=encoderPin(ENCODER_A), b=encoderPin(ENCODER_B);
+  if(a!=encRawA) { encRawA=a; encCountA=0; } else if(encCountA<ENCODER_STABLE_SAMPLES) encCountA++;
+  if(b!=encRawB) { encRawB=b; encCountB=0; } else if(encCountB<ENCODER_STABLE_SAMPLES) encCountB++;
+  if(encCountA>=ENCODER_STABLE_SAMPLES) encStableA=encRawA;
+  if(encCountB>=ENCODER_STABLE_SAMPLES) encStableB=encRawB;
+  uint8_t state=(encStableA<<1)|encStableB;
+  if(state==encoderPrevious) return;
   portENTER_CRITICAL_ISR(&encoderMux);
   ticks+=Rig::quadrature(encoderPrevious,state)*ENCODER_SIGN;
   encoderPrevious=state;
@@ -55,29 +73,78 @@ void motorOff() {
 }
 void disarm() { armed=false; motorOff(); }
 bool writeMCP(uint8_t reg,uint8_t value) {
-  Wire.beginTransmission(0x20); Wire.write(reg); Wire.write(value); return Wire.endTransmission()==0;
+  Wire.beginTransmission(mcpAddr); Wire.write(reg); Wire.write(value); return Wire.endTransmission()==0;
 }
 bool initMCP() {
   // BANK=0 after power/reset. IOCON sequential mode + all inputs/pullups.
   return writeMCP(0x0a,0) && writeMCP(0,255) && writeMCP(1,255) && writeMCP(0x0c,255) && writeMCP(0x0d,255);
 }
 bool readMCP(uint16_t &value) {
-  Wire.beginTransmission(0x20); Wire.write(0x12);
-  if(Wire.endTransmission(false)!=0 || Wire.requestFrom(uint8_t(0x20),uint8_t(2))!=2) return false;
+  Wire.beginTransmission(mcpAddr); Wire.write(0x12);
+  if(Wire.endTransmission(false)!=0 || Wire.requestFrom(mcpAddr,uint8_t(2))!=2) return false;
   uint16_t raw=Wire.read(); raw|=uint16_t(Wire.read())<<8; value=uint16_t(~raw); return true;
 }
+bool probeI2C(int sda, int scl) {
+  Wire.end();
+  pinMode(sda, INPUT_PULLUP); pinMode(scl, INPUT_PULLUP); delayMicroseconds(200);
+  Wire.begin(sda, scl, 20000); Wire.setTimeOut(5);
+  pinMode(sda, INPUT_PULLUP); pinMode(scl, INPUT_PULLUP);
+  uint8_t mask=0, firstFound=0;
+  for(uint8_t addr=0x20; addr<=0x27; addr++) {
+    Wire.beginTransmission(addr);
+    if(Wire.endTransmission()==0) { mask|=1<<(addr-0x20); if(!firstFound) firstFound=addr; }
+  }
+  if(mask) {
+    activeSDA=sda; activeSCL=scl; i2cAckMask=mask; mcpAddr=firstFound;
+    mcpOK=initMCP();
+    return mcpOK;
+  }
+  return false;
+}
+int readAvg(int pin) {
+  // Discard the first conversion after changing ADC channels, then average 16 samples.
+  (void)analogRead(pin);
+  uint32_t sum = 0;
+  constexpr int samples = 16;
+  for (int i = 0; i < samples; i++) sum += analogRead(pin);
+  return int((sum + samples / 2) / samples);
+}
 uint16_t pedal(int raw,int released,int pressed,uint16_t old) {
-  int normalized=constrain((raw-released)*4095/(pressed-released),0,4095);
-  return (old*3+normalized)/4;
+  const int span = abs(pressed - released);
+  if (span == 0) return old; // Config.h also checks this at compile time.
+
+  // Work in the direction from RELEASED to PRESSED, regardless of ADC polarity.
+  const int direction = (pressed > released) ? 1 : -1;
+  const int travelled = (raw - released) * direction;
+  // Endpoint deadband: about 10% of the calibrated travel, clamped to 3..8 ADC counts.
+  const int deadband = constrain(span / 10, 3, 8);
+  int normalized = 0;
+  if (travelled <= deadband) {
+    normalized = 0;
+  } else if (travelled >= span - deadband) {
+    normalized = 4095;
+  } else {
+    const int usableSpan = span - 2 * deadband;
+    normalized = ((travelled - deadband) * 4095) / usableSpan;
+  }
+
+  // Stronger low-pass filter than the old 3/4 + 1/4 filter (12.5% new sample).
+  return uint16_t((uint32_t(old) * 7 + uint32_t(normalized) + 4) / 8);
 }
 bool gameAlive(uint32_t now) { return ethernetOK && haveFeedback && uint32_t(now-lastFeedback)<FEEDBACK_TIMEOUT; }
 bool screenAlive(uint32_t now) { return haveHeartbeat && uint32_t(now-lastHeartbeat)<SCREEN_TIMEOUT; }
+bool isIgnitionActive() {
+  // GPB0 chot trang thai (Latch / Toggle):
+  // Mac dinh khoi dong la ON (true). Nhan GPB0 se dao trang thai giua ON va OFF.
+  return ignitionLatched;
+}
+
 void command(uint8_t cmd,uint32_t now) {
   commandResult=0;
   switch(cmd) {
     case Rig::STOP: disarm(); break;
     case Rig::START:
-      if(mcpOK && (stableSwitches&(1<<6))) starterUntil=now+250;
+      if(!mcpOK || isIgnitionActive()) starterUntil=now+250;
       else commandResult=1;
       break;
     case Rig::HAZARD: hazard=!hazard; break;
@@ -86,11 +153,22 @@ void command(uint8_t cmd,uint32_t now) {
       portENTER_CRITICAL(&encoderMux); ticks=0; portEXIT_CRITICAL(&encoderMux);
       centered=true; break;
     case Rig::ARM:
-      if(ENABLE_FFB && pwmOK && centered && gameAlive(now) && screenAlive(now) && mcpOK && (stableSwitches&(1<<6)) && !(input.reserved[0]&1) && abs(readEncoder())<STEERING_HARD_LIMIT) armed=true;
+      if(ENABLE_FFB && pwmOK && centered && gameAlive(now) && screenAlive(now) && mcpOK && isIgnitionActive() && !(input.reserved[0]&1) && abs(readEncoder())<STEERING_HARD_LIMIT) armed=true;
       else commandResult=1;
       break;
     default: commandResult=2; break;
   }
+}
+// Same conditions as the ARM command; the boot position (wheel straight at power-on) is the centre.
+void autoArm(uint32_t now) {
+  static uint32_t okSince=0; static bool wasOk=false;
+  bool ok=FFB_AUTO_ARM && ENABLE_FFB && !armed && pwmOK && gameAlive(now) && screenAlive(now) && mcpOK && isIgnitionActive()
+    && !(input.reserved[0]&1) && abs(readEncoder())<FFB_AUTO_ARM_TICKS;
+  if(!ok) { wasOk=false; return; }
+  if(!wasOk) { wasOk=true; okSince=now; return; }
+  if(uint32_t(now-okSince)<FFB_AUTO_ARM_MS) return;
+  centered=true; armed=true; wasOk=false;
+  Serial0.printf("[RIG] FFB auto-armed enc=%ld\n",(long)readEncoder());
 }
 void readDashboard(uint32_t now) {
   // Bound work so a noisy UART cannot starve watchdog/motor control.
@@ -122,46 +200,126 @@ void readFeedback(uint32_t now) {
   }
 }
 void scanInputs(uint32_t now) {
+  // If MCP was marked offline, retry its configuration once per second.
+  // The latched gear is deliberately not cleared during this recovery.
+  if(!mcpOK && int32_t(now-mcpRetryAt)>=0) {
+    mcpRetryAt=now+1000;
+    if(initMCP()) {
+      mcpOK=true;
+      mcpReadFailures=0;
+      stableSwitches=0;
+      for(auto &button:switches) button=Rig::Debouncer();
+    }
+  }
+
   uint16_t raw=0;
-  bool valid=readMCP(raw);
-  if(!valid) {
-    mcpOK=false; stableSwitches=0; hazard=false; starterUntil=0; disarm();
-    for(auto &button:switches) button=Rig::Debouncer();
-  } else if(!mcpOK) {
-    // Re-enable pullups after a peripheral reset/brownout; next scan reads it.
-    mcpOK=initMCP();
-  } else {
+  bool valid=mcpOK && readMCP(raw);
+
+  if(valid) {
+    mcpReadFailures=0;
     for(int i=0;i<16;i++) {
       bool changed=switches[i].update(raw&(1<<i),now);
       if(switches[i].stable) stableSwitches|=1<<i; else stableSwitches&=~(1<<i);
-      if(i==8 && changed && switches[i].stable) hazard=!hazard; // Momentary hazard -> latched state.
+      // GPB0 (i==8) la nut Ignition chot (moi lan nhan se dao ON <-> OFF)
+      if(i==8 && changed && switches[i].stable) ignitionLatched=!ignitionLatched;
+      // GPB7 (i==15) la nut Hazard (nhan nha latch trang thai)
+      if(i==15 && changed && switches[i].stable) hazard=!hazard;
     }
+  } else if(mcpOK) {
+    // Do not discard all switch states because of one short I2C read glitch.
+    // Keep the last stable values for up to 5 consecutive failed scans (25 ms).
+    if(++mcpReadFailures >= 5) {
+      mcpOK=false;
+      stableSwitches=0;
+      disarm();
+      for(auto &button:switches) button=Rig::Debouncer();
+    }
+  } else {
+    stableSwitches=0;
+    disarm();
+    for(auto &button:switches) button=Rig::Debouncer();
   }
+
   input.timestamp=now; input.encoder=readEncoder();
-  rawThrottle=analogRead(PEDAL_THROTTLE); rawBrake=analogRead(PEDAL_BRAKE); rawClutch=analogRead(PEDAL_CLUTCH);
+  // Use filtered ADC samples instead of one noisy conversion per pedal.
+  rawThrottle=readAvg(PEDAL_THROTTLE);
+  rawBrake=readAvg(PEDAL_BRAKE);
+  rawClutch=readAvg(PEDAL_CLUTCH);
   input.throttle=pedal(rawThrottle,THROTTLE_RELEASED,THROTTLE_PRESSED,input.throttle);
   input.brake=pedal(rawBrake,BRAKE_RELEASED,BRAKE_PRESSED,input.brake);
   input.clutch=pedal(rawClutch,CLUTCH_RELEASED,CLUTCH_PRESSED,input.clutch);
-  input.gear=Rig::decodeGear(stableSwitches);
-  uint16_t gearBits=stableSwitches&63;
-  input.reserved[0]=(gearBits && (gearBits&(gearBits-1)))?1:0;
-  input.buttons=(stableSwitches>>6)&0x3ff;
-  input.buttons &= ~(1<<2);
-  if(hazard) input.buttons|=1<<2;
-  if(starterUntil && int32_t(starterUntil-now)>0) input.buttons|=1<<1;
-  else starterUntil=0;
-  // Ignition is a physical maintained switch and always overrides touch starter.
-  if(!(input.buttons&1)) input.buttons&=~(1<<1);
   input.joyX=analogRead(JOY_X); input.joyY=analogRead(JOY_Y);
-  joy.update(digitalRead(JOY_BUTTON)==LOW,now); input.joyButton=joy.stable;
-  if(!mcpOK) { input.throttle=0; input.brake=4095; input.clutch=4095; input.gear=0; input.buttons=0; }
+  bool joyChanged=joy.update(digitalRead(JOY_BUTTON)==LOW,now);
+  input.joyButton=joy.stable;
+
+  if(mcpOK) {
+    uint16_t gearBits=0;
+    for(int g=0; g<6; g++) if(stableSwitches & (1<<GEAR_PIN[g])) gearBits |= 1<<g;
+    uint8_t decoded=Rig::decodeGear(gearBits);
+    if(decoded) {
+      latchedGear=decoded;       // Update only when exactly one gear switch is active.
+      fallbackGear=latchedGear;  // Keep fallback state synchronized with the real shifter.
+    }
+    input.gear=latchedGear;      // No switch pressed (or multiple pressed): keep the previous gear.
+    input.reserved[0]=(gearBits && (gearBits&(gearBits-1)))?1:0;
+    bool ign = isIgnitionActive(); // GPB0 khong nhan = 1 (ON), nhan = 0 (OFF)
+    bool start = (stableSwitches & (1 << 14)) != 0; // GPB6 la Start
+    bool touchStart = (starterUntil && int32_t(starterUntil-now)>0);
+
+    uint16_t btn = 0;
+    if (ign) {
+      btn |= (1 << 0); // Bit 0: Ignition ON (= 1)
+      if (start || touchStart) btn |= (1 << 1); // Bit 1: Starter (GPB6)
+    } else {
+      starterUntil = 0; // Ignition OFF (= 0) -> ngat de ngay lap tuc
+    }
+
+    if (hazard)                     btn |= (1 << 2); // Bit 2: Hazard (GPB7)
+    if (stableSwitches & (1 << 9))  btn |= (1 << 3); // Bit 3: GPB1 (Den Cos)
+    if (stableSwitches & (1 << 10)) btn |= (1 << 4); // Bit 4: GPB2 (Den Pha)
+    if (stableSwitches & (1 << 6))  btn |= (1 << 5); // Bit 5: GPA6 (Gat mua 1)
+    if (stableSwitches & (1 << 7))  btn |= (1 << 6); // Bit 6: GPA7 (Gat mua 2)
+    if (stableSwitches & (1 << 13)) btn |= (1 << 7); // Bit 7: GPB5 (Horn - Coi)
+    if (stableSwitches & (1 << 11)) btn |= (1 << 8); // Bit 8: GPB3 (Xi-nhan Trai)
+    if (stableSwitches & (1 << 12)) btn |= (1 << 9); // Bit 9: GPB4 (Xi-nhan Phai)
+
+    input.buttons = btn;
+  } else {
+    // MCP offline: keep the last gear; joystick changes it only on a new shift gesture.
+    input.reserved[0]=0;
+    int8_t shiftDir = (input.joyY > 3300) ? 1 : (input.joyY < 800) ? -1 : 0;
+    if(shiftDir != 0 && prevJoyShift == 0) {
+      if(shiftDir > 0) {
+        if(fallbackGear == 6) fallbackGear = 0;
+        else if(fallbackGear < 5) fallbackGear++;
+      } else {
+        if(fallbackGear == 0) fallbackGear = 6;
+        else if(fallbackGear == 6) fallbackGear = 0;
+        else fallbackGear--;
+      }
+      latchedGear=fallbackGear;
+    }
+    prevJoyShift = shiftDir;
+    if(joyChanged && joy.stable) starterUntil = now + 250;
+    input.gear=latchedGear;
+    input.buttons = ignitionLatched ? 1 : 0;
+    if(hazard) input.buttons |= (1<<2);
+    if(starterUntil && int32_t(starterUntil-now)>0) input.buttons |= (1<<1);
+    else starterUntil=0;
+  }
 }
 void updateMotor(uint32_t now) {
   if(!ENABLE_FFB || !pwmOK || !armed || !centered || !mcpOK || !gameAlive(now) || !screenAlive(now) || !(input.buttons&1) || input.reserved[0] || abs(readEncoder())>=STEERING_HARD_LIMIT) {
     disarm(); return;
   }
-  int target=feedback.torque*MOTOR_SIGN*PWM_LIMIT/1000;
-  if(abs(feedback.torque)<20) target=0;
+  // Friction compensation: |torque| 20..1000 maps to FFB_FRICTION_DUTY..PWM_LIMIT, so small
+  // game forces still overcome the rig's static friction. Below 20 the motor stays off.
+  int torque=constrain(int(feedback.torque),-1000,1000);
+  int target=0;
+  if(abs(torque)>=20) {
+    int magnitude=FFB_FRICTION_DUTY+abs(torque)*(PWM_LIMIT-FFB_FRICTION_DUTY)/1000;
+    target=(torque>0?1:-1)*MOTOR_SIGN*magnitude;
+  }
   // Slew 2 duty steps/ms; turn both legs OFF for >=1 control tick on reversal.
   if((applied>0 && target<0)||(applied<0 && target>0)) { motorOff(); return; }
   if(target>applied) applied=min(target,applied+2);
@@ -191,12 +349,14 @@ void setup() {
   Serial0.begin(115200,SERIAL_8N1,44,43);
   Serial0.printf("\n[RIG fix1] reset=%d previousStage=%lu FFB=%d\n",int(esp_reset_reason()),(unsigned long)previousStage,int(ENABLE_FFB));
   dash.setRxBufferSize(512); dash.begin(115200,SERIAL_8N1,DASH_RX,DASH_TX);
-  analogReadResolution(12); analogSetAttenuation(ADC_11db);
+  analogReadResolution(12); analogSetAttenuation(ADC_11db); // 12-bit ADC, filtered in scanInputs().
   pinMode(JOY_BUTTON,INPUT_PULLUP);
   pinMode(ENCODER_A,INPUT_PULLUP); pinMode(ENCODER_B,INPUT_PULLUP);
-  encoderPrevious=(digitalRead(ENCODER_A)<<1)|digitalRead(ENCODER_B);
-  attachInterrupt(digitalPinToInterrupt(ENCODER_A),encoderISR,CHANGE);
-  attachInterrupt(digitalPinToInterrupt(ENCODER_B),encoderISR,CHANGE);
+  encRawA=encStableA=digitalRead(ENCODER_A); encRawB=encStableB=digitalRead(ENCODER_B);
+  encoderPrevious=(encStableA<<1)|encStableB;
+  encoderTimer=timerBegin(1000000); // 1 MHz tick
+  timerAttachInterrupt(encoderTimer,&encoderISR);
+  timerAlarm(encoderTimer,ENCODER_SAMPLE_US,true,0);
   Wire.begin(I2C_SDA,I2C_SCL,100000); Wire.setTimeOut(5); mcpOK=initMCP();
   for(uint8_t address=0x20;address<=0x27;address++) {
     Wire.beginTransmission(address);
@@ -227,7 +387,7 @@ void setup() {
   if(esp_task_wdt_status(nullptr)==ESP_ERR_INVALID_STATE) esp_task_wdt_init(&wdt);
   else esp_task_wdt_reconfigure(&wdt);
   esp_task_wdt_add(nullptr);
-  Serial0.println("[RIG] Ready. Motor locked. Missing W5500: check SPI/power, then reset S3.");
+  Serial0.println("[RIG] Ready. Motor locked. Pedals & encoder unlocked even if MCP=0.");
 }
 void loop() {
   uint32_t now=millis();
@@ -238,6 +398,7 @@ void loop() {
   if(armed && (!gameAlive(now) || !screenAlive(now))) disarm();
   lastStage=ST_UART_RX; readDashboard(now);
   lastStage=ST_UDP_RX; readFeedback(now);
+  autoArm(now);
   if(uint32_t(now-scanAt)>=5) { lastStage=ST_INPUT; scanAt=now; scanInputs(now); }
   if(uint32_t(now-motorAt)>=1) { lastStage=ST_MOTOR; motorAt=now; updateMotor(now); }
   if(!screenAlive(now)) { disarm(); haveCommand=false; starterUntil=0; }
@@ -250,7 +411,7 @@ void loop() {
   static uint32_t debugAt=0;
   if(uint32_t(now-debugAt)>=1000 && Serial0.availableForWrite()>=180) {
     debugAt=now;
-    Serial0.printf("[RIG] ms=%lu chip=%d ver=%02x i2c=%02x link=%d udp=%d mcp=%d tx=%lu fail=%lu adc=%u/%u/%u gear=%u buttons=%03x\n",(unsigned long)now,int(ethernetReady),w5500Version,i2cAckMask,int(ethernetOK),int(udpReady),int(mcpOK),(unsigned long)txOK,(unsigned long)txFailed,rawThrottle,rawBrake,rawClutch,input.gear,input.buttons);
+    Serial0.printf("[RIG] ms=%lu chip=%d ver=%02x i2c=%02x link=%d udp=%d mcp=%d tx=%lu fail=%lu enc=%ld adc=%u/%u/%u out=%u/%u/%u gear=%u btn=%03x\n",(unsigned long)now,int(ethernetReady),w5500Version,i2cAckMask,int(ethernetOK),int(udpReady),int(mcpOK),(unsigned long)txOK,(unsigned long)txFailed,(long)input.encoder,rawThrottle,rawBrake,rawClutch,input.throttle,input.brake,input.clutch,input.gear,input.buttons);
   }
   lastStage=ST_IDLE;
   esp_task_wdt_reset(); delay(1);
