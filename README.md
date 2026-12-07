@@ -199,6 +199,10 @@ Lịch sử trong `docs/history/`, `reports/` và `báo cáo/` có thể nhắc 
 
 ## 9. Phần Software bản Unity (`software-unity/`)
 
+<p align="center">
+  <img src="docs/images/unity-main-menu.jpg" alt="Menu chính bản Unity" width="80%">
+</p>
+
 `software-unity/` là **git submodule** trỏ tới repo
 `nguyenhoangkhanh19082005-collab/Unity3D-SimRacing`. Đây là bản game viết lại bằng
 **Unity 6000.6.5f1**, dùng cùng giao thức rig (input 28 byte, feedback 16 byte,
