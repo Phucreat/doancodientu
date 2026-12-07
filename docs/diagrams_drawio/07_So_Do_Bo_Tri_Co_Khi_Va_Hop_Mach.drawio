@@ -1,0 +1,101 @@
+<mxfile host="app.diagrams.net" agent="Antigravity SimRacing Architect">
+  <diagram name="07. Bố Trí Cơ Khí &amp; Hộp Mạch" id="d07_mechanical">
+    <mxGraphModel dx="3526" dy="1089" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1680" pageHeight="1100" background="#FFFFFF" math="0" shadow="1">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="hdr_101" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0F172A;strokeColor=#1E293B;fontColor=#F8FAFC;align=left;verticalAlign=middle;spacingLeft=24;arcSize=8;shadow=1;" value="&lt;div style=&#39;font-family:Inter,Segoe UI,Arial;font-size:18px;font-weight:bold;color:#38BDF8;&#39;&gt;SƠ ĐỒ 07: SƠ ĐỒ BỐ TRÍ CƠ KHÍ &amp; THIẾT KẾ HỘP ĐỰNG MẠCH (MECHANICAL &amp; ENCLOSURE LAYOUT)&lt;/div&gt;&lt;div style=&#39;font-family:Inter,Segoe UI,Arial;font-size:12px;color:#CBD5E1;margin-top:4px;&#39;&gt;Thiết kế chi tiết Hộp điều khiển trung tâm (chứa PCB Mainboard + PCB HMI Board) và liên kết cơ khí với Cụm Vô lăng FFB, Cụm 3 Bàn đạp, Cụm Cần số H-Shifter&lt;/div&gt;" vertex="1">
+          <mxGeometry height="65" width="1600" x="40" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="grp_102" parent="1" style="swimlane;whiteSpace=wrap;html=1;rounded=1;arcSize=5;fillColor=#FFFBEB;strokeColor=#D97706;fontColor=#B45309;fontStyle=1;fontSize=13;startSize=32;strokeWidth=2;shadow=0;" value="1. THIẾT KẾ HỘP ĐỰNG MẠCH ĐIỀU KHIỂN TRUNG TÂM (CONTROL BOX ENCLOSURE - IN 3D / CNC)" vertex="1">
+          <mxGeometry height="520" width="780" x="40" y="105" as="geometry" />
+        </mxCell>
+        <mxCell id="grp_103" parent="grp_102" style="swimlane;whiteSpace=wrap;html=1;rounded=1;arcSize=5;fillColor=#FFFFFF;strokeColor=#059669;fontColor=#065F46;fontStyle=1;fontSize=13;startSize=32;strokeWidth=2;shadow=0;" value="A. MẶT TRƯỚC HỘP (FRONT PANEL / DASHBOARD BEZEL - HƯỚNG VỀ NGƯỜI LÁI)" vertex="1">
+          <mxGeometry height="200" width="740" x="20" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="box_104" parent="grp_103" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#D1FAE5;strokeColor=#059669;fontColor=#064E3B;fontSize=11;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" value="&lt;b&gt;Cửa Sổ Lắp Mạch PCB HMI Board (Màn Hình Cảm Ứng 2.8&quot; ILI9341)&lt;/b&gt;&lt;br/&gt;• Khoét ô chữ nhật 70×52 mm cho vùng hiển thị cảm ứng 320×240 ngang&lt;br/&gt;• 4 trụ vít M3 cố định PCB HMI sát mặt trước để tài xế dễ quan sát &amp;amp; chạm nút&lt;br/&gt;  (START, HAZARD, DATA, CENTER hold, ARM hold, STOP FFB)" vertex="1">
+          <mxGeometry height="140" width="360" x="20" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="box_105" parent="grp_103" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#78350F;fontSize=11;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" value="&lt;b&gt;Cụm Công Tắc &amp;amp; Điều Khiển Mặt Trước (Control Panel)&lt;/b&gt;&lt;br/&gt;• Công tắc nguồn chính &lt;b&gt;SW_POWER (KCD1-101)&lt;/b&gt; + &lt;b&gt;LED1 báo nguồn 5V&lt;/b&gt;&lt;br/&gt;• Công tắc khóa điện &lt;b&gt;Ignition&lt;/b&gt; (duy trì) + Nút nhấn đề &lt;b&gt;Engine Start&lt;/b&gt;&lt;br/&gt;• Nút nhấn &lt;b&gt;Hazard&lt;/b&gt;, Nút &lt;b&gt;Còi&lt;/b&gt;, 2 Công tắc xoay 3 nấc (&lt;b&gt;Đèn&lt;/b&gt;, &lt;b&gt;Gạt mưa&lt;/b&gt;), &lt;b&gt;Xi-nhan&lt;/b&gt;&lt;br/&gt;• Module &lt;b&gt;Joystick Camera 2 trục&lt;/b&gt; đặt vừa tầm ngón tay" vertex="1">
+          <mxGeometry height="140" width="320" x="400" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="grp_106" parent="grp_102" style="swimlane;whiteSpace=wrap;html=1;rounded=1;arcSize=5;fillColor=#FFFFFF;strokeColor=#1D4ED8;fontColor=#1E3A8A;fontStyle=1;fontSize=13;startSize=32;strokeWidth=2;shadow=0;" value="B. KHOANG TRONG &amp; MẶT SAU HỘP (INTERNAL TRAY: PCB MAINBOARD + DRIVER + I/O PORTS)" vertex="1">
+          <mxGeometry height="240" width="740" x="20" y="260" as="geometry" />
+        </mxCell>
+        <mxCell id="box_107" parent="grp_106" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#1D4ED8;fontColor=#1E3A8A;fontSize=11;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" value="&lt;b&gt;Khay Đế Lắp Mạch PCB Mainboard (4 Trụ Đồng/Nhựa M3, Cách Đáy 8mm)&lt;/b&gt;&lt;br/&gt;• Gắn &lt;b&gt;ESP32-S3 DevKitC-1&lt;/b&gt;, IC &lt;b&gt;MCP23017-E/SP&lt;/b&gt; (DIP-28), Module &lt;b&gt;LM2596&lt;/b&gt;, Module &lt;b&gt;W5500&lt;/b&gt;&lt;br/&gt;• Đi cáp dẹt 4 lõi nội bộ từ giắc &lt;b&gt;UARTTFT (PH2.0-4P)&lt;/b&gt; lên mặt sau của &lt;b&gt;PCB HMI Board&lt;/b&gt;&lt;br/&gt;• Đi cáp 11 lõi từ giắc &lt;b&gt;CONTROLBOX (XH2.54-11P)&lt;/b&gt; và cáp 5 lõi &lt;b&gt;JOYSTICK&lt;/b&gt; lên mặt trước hộp" vertex="1">
+          <mxGeometry height="115" width="420" x="20" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="box_108" parent="grp_106" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#EDE9FE;strokeColor=#7C3AED;fontColor=#4C1D95;fontSize=11;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" value="&lt;b&gt;Khu Vực Công Suất &amp;amp; Tản Nhiệt (BTS7960)&lt;/b&gt;&lt;br/&gt;• Module cầu H &lt;b&gt;BTS7960 (IBT-2)&lt;/b&gt; có đế nhôm tản nhiệt&lt;br/&gt;• Bố trí khe thoáng khí (Ventilation Slots) hai bên hông hộp &amp;amp; nắp trên" vertex="1">
+          <mxGeometry height="115" width="265" x="455" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="box_109" parent="grp_106" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#475569;fontColor=#0F172A;fontSize=11;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" value="&lt;b&gt;Mặt Sau Hộp — Các Cổng Giao Tiếp Ra Khung Cơ Khí (Rear Bulkhead I/O Panel):&lt;/b&gt;&lt;br/&gt;[1] &lt;b&gt;Jack DC 12V-IN&lt;/b&gt; | [2] &lt;b&gt;Cổng RJ45 Ethernet (W5500)&lt;/b&gt; nối PC | [3] &lt;b&gt;Cổng USB-C CH343&lt;/b&gt; nạp/debug | [4] &lt;b&gt;Giắc 10P STEERINGWHEEL&lt;/b&gt; (Motor + Encoder) | [5] &lt;b&gt;Giắc 5P SPRINGBOARD&lt;/b&gt; (Cáp tới 3 bàn đạp) | [6] &lt;b&gt;Giắc 7P PANDEMIC&lt;/b&gt; (Cáp tới cần số H-Shifter)" vertex="1">
+          <mxGeometry height="60" width="700" x="20" y="165" as="geometry" />
+        </mxCell>
+        <mxCell id="grp_110" parent="1" style="swimlane;whiteSpace=wrap;html=1;rounded=1;arcSize=5;fillColor=#F0F9FF;strokeColor=#0284C7;fontColor=#0369A1;fontStyle=1;fontSize=13;startSize=32;strokeWidth=2;shadow=0;" value="2. CỤM CƠ KHÍ VÔ LĂNG &amp; TRUYỀN ĐỘNG ĐAI RĂNG FFB (STEERING &amp; FFB DRIVE UNIT)" vertex="1">
+          <mxGeometry height="520" width="780" x="860" y="105" as="geometry" />
+        </mxCell>
+        <mxCell id="box_111" parent="grp_110" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#E0F2FE;strokeColor=#0284C7;fontColor=#0C4A6E;fontSize=12;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" value="&lt;b&gt;Vành Vô Lăng In 3D (volang1..volang10.stl)&lt;/b&gt;&lt;br/&gt;• Ghép từ các phân đoạn in 3D, đường kính chuẩn công thái học&lt;br/&gt;• Góc quay hoạt động: &lt;b&gt;900° (±450°)&lt;/b&gt;, Hard-limit phần mềm tại ±495° (3300 ticks)" vertex="1">
+          <mxGeometry height="95" width="340" x="30" y="50" as="geometry" />
+        </mxCell>
+        <mxCell id="box_112" parent="grp_110" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#BAE6FD;strokeColor=#0284C7;fontColor=#0C4A6E;fontSize=12;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" value="&lt;b&gt;Cụm Trục Lái Chính &amp;amp; Gối Đỡ Bi (o truc.stl / boc lot o truc.stl)&lt;/b&gt;&lt;br/&gt;• Trục thép chính đỡ bởi &lt;b&gt;02 Vòng bi cầu 6005&lt;/b&gt; lắp trong gối đỡ in 3D&lt;br/&gt;• Gắn bánh đai lớn &lt;b&gt;Pulley XL 42 răng (XL_42T)&lt;/b&gt; đồng tâm trên trục vô lăng&lt;br/&gt;• Bắt cố định lên mặt đế vô lăng (&lt;i&gt;sanvolangnua1.stl + sanvolangnua2.stl&lt;/i&gt;)" vertex="1">
+          <mxGeometry height="120" width="340" x="30" y="170" as="geometry" />
+        </mxCell>
+        <mxCell id="box_113" parent="grp_110" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#EDE9FE;strokeColor=#7C3AED;fontColor=#4C1D95;fontSize=12;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" value="&lt;b&gt;Cụm Động Cơ Phản Hồi Lực RS775 &amp;amp; Đai Răng (Belt Reduction 1 : 4.2)&lt;/b&gt;&lt;br/&gt;• Động cơ DC &lt;b&gt;RS775 (12V)&lt;/b&gt; lắp trên gá kẹp có rãnh căn chỉnh độ căng đai&lt;br/&gt;• Trục motor gắn bánh đai nhỏ &lt;b&gt;Pulley XL 10 răng (XL_10T)&lt;/b&gt;&lt;br/&gt;• Truyền động qua dây đai răng XL sang &lt;b&gt;Pulley XL_42T&lt;/b&gt; → Khuếch đại mô-men xoắn lên &lt;b&gt;4.2 lần&lt;/b&gt;" vertex="1">
+          <mxGeometry height="130" width="355" x="400" y="50" as="geometry" />
+        </mxCell>
+        <mxCell id="box_114" parent="grp_110" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#1D4ED8;fontColor=#1E3A8A;fontSize=12;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" value="&lt;b&gt;Cụm Gá Encoder Quang Học (E38S6G5-600B-G24N)&lt;/b&gt;&lt;br/&gt;• Trục 6mm của Encoder nối đồng trục/ăn khớp với cơ cấu trục lái&lt;br/&gt;• Độ phân giải &lt;b&gt;600 PPR&lt;/b&gt; → Giải mã Quadrature x4 đạt &lt;b&gt;2400 xung/vòng encoder&lt;/b&gt;&lt;br/&gt;• Truyền tín hiệu về Hộp điều khiển qua cáp bọc kim chống nhiễu" vertex="1">
+          <mxGeometry height="115" width="355" x="400" y="205" as="geometry" />
+        </mxCell>
+        <mxCell id="box_115" parent="grp_110" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFBEB;strokeColor=#D97706;fontColor=#78350F;fontSize=12;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" value="&lt;b&gt;Liên Kết Cơ Khí Giữa Hộp Điều Khiển &amp;amp; Cụm Vô Lăng:&lt;/b&gt;&lt;br/&gt;• Hộp điều khiển trung tâm (Control Box Enclosure) được gắn ngay cạnh hoặc phía trên bệ đỡ vô lăng, giúp người lái vừa vặn vô lăng vừa nhìn rõ màn hình TFT 2.8&quot; và thao tác các công tắc/nút đề dễ dàng.&lt;br/&gt;• Khoảng cách dây từ BTS7960 tới Motor RS775 và từ Encoder tới ESP32-S3 ngắn (&amp;lt; 0.5m), giảm thiểu sụt áp và nhiễu điện từ EMI." vertex="1">
+          <mxGeometry height="145" width="725" x="30" y="345" as="geometry" />
+        </mxCell>
+        <mxCell id="grp_116" parent="1" style="swimlane;whiteSpace=wrap;html=1;rounded=1;arcSize=5;fillColor=#FEFCE8;strokeColor=#CA8A04;fontColor=#854D0E;fontStyle=1;fontSize=13;startSize=32;strokeWidth=2;shadow=0;" value="3. CỤM CƠ KHÍ CẦN SỐ H-SHIFTER 5+R (HVitesV4 / canso1..2.stl)" vertex="1">
+          <mxGeometry height="410" width="780" x="40" y="655" as="geometry" />
+        </mxCell>
+        <mxCell id="box_117" parent="grp_116" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FEF9C3;strokeColor=#CA8A04;fontColor=#713F12;fontSize=11;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" value="&lt;b&gt;Kết Cấu Cơ Khí Cần Số Sàn 6 Vị Trí (5 Số Tiến + 1 Số Lùi R):&lt;/b&gt;&lt;br/&gt;• &lt;b&gt;Đế &amp;amp; Khung dẫn hướng:&lt;/b&gt; In 3D (&lt;i&gt;sancanso.stl, canso1.stl, canso2.stl, thanhcanso.stl&lt;/i&gt;)&lt;br/&gt;• &lt;b&gt;Cơ cấu khớp xoay 2 bậc tự do &amp;amp; Tạo khấc (Tactile Detent):&lt;/b&gt;&lt;br/&gt;  - Sử dụng &lt;b&gt;06 Vòng bi 605&lt;/b&gt; + &lt;b&gt;06 Bulong lục giác chìm M5×20&lt;/b&gt; làm cơ cấu lăn và định vị rãnh số&lt;br/&gt;• &lt;b&gt;Cụm 06 Công tắc hành trình (Limit Switches U1..U6):&lt;/b&gt;&lt;br/&gt;  - Lắp tại 6 hốc cuối hành trình của rãnh chữ H (Số 1, 2, 3, 4, 5 và R)&lt;br/&gt;  - Khi cần số ở vị trí giữa (Neutral - N), cả 6 công tắc đều nhả" vertex="1">
+          <mxGeometry height="210" width="460" x="25" y="50" as="geometry" />
+        </mxCell>
+        <mxCell id="box_118" parent="grp_116" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#CA8A04;fontColor=#713F12;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" value="&lt;b&gt;Sơ Đồ Cửa Số Chữ H (H-Pattern Gate):&lt;/b&gt;&lt;br/&gt;&lt;br/&gt;   [U1: SỐ 1]      [U3: SỐ 3]      [U5: SỐ 5]&lt;br/&gt;        │               │               │&lt;br/&gt;   ─────┼───────────────N───────────────┼─────&lt;br/&gt;        │               │               │&lt;br/&gt;   [U2: SỐ 2]      [U4: SỐ 4]      [U6: SỐ R (6)]" vertex="1">
+          <mxGeometry height="210" width="250" x="505" y="50" as="geometry" />
+        </mxCell>
+        <mxCell id="box_119" parent="grp_116" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFBEB;strokeColor=#D97706;fontColor=#78350F;fontSize=12;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" value="&lt;b&gt;Đường Cáp Kết Nối Về Hộp Điều Khiển:&lt;/b&gt; 01 Cáp nhiều lõi (7 ruột: 1 GND chung + 6 dây tín hiệu GPA0..GPA5) bọc ống gen gọn gàng từ đế cần số về giắc &lt;b&gt;PANDEMIC (KF2EDGR-3.81-7P)&lt;/b&gt; phía sau Hộp điều khiển." vertex="1">
+          <mxGeometry height="95" width="730" x="25" y="280" as="geometry" />
+        </mxCell>
+        <mxCell id="grp_120" parent="1" style="swimlane;whiteSpace=wrap;html=1;rounded=1;arcSize=5;fillColor=#F0FDF4;strokeColor=#059669;fontColor=#065F46;fontStyle=1;fontSize=13;startSize=32;strokeWidth=2;shadow=0;" value="4. CỤM CƠ KHÍ 3 BÀN ĐẠP ANALOG (Simracing_Pedalsets_v1 / sanbandap.step)" vertex="1">
+          <mxGeometry height="410" width="780" x="860" y="655" as="geometry" />
+        </mxCell>
+        <mxCell id="box_121" parent="grp_120" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;fontColor=#064E3B;fontSize=11;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" value="&lt;b&gt;Kết Cấu Cơ Khí Cụm 3 Bàn Đạp (Côn - Phanh - Ga):&lt;/b&gt;&lt;br/&gt;• &lt;b&gt;Mặt sàn đỡ bàn đạp:&lt;/b&gt; Ghép từ &lt;i&gt;sanbandapnua1.stl + sanbandapnua2.stl&lt;/i&gt; đặt dưới sàn buồng lái&lt;br/&gt;• &lt;b&gt;3 Cần bàn đạp độc lập:&lt;/b&gt;&lt;br/&gt;  - Trái: &lt;b&gt;Bàn đạp Côn (Clutch - PR1)&lt;/b&gt;&lt;br/&gt;  - Giữa: &lt;b&gt;Bàn đạp Phanh (Brake - PR2 - bandapphanh1/2.stl)&lt;/b&gt;&lt;br/&gt;  - Phải: &lt;b&gt;Bàn đạp Ga (Throttle - PR3 - bandapga.stl)&lt;/b&gt; (Bàn đạp dài hơn chuẩn thực tế)&lt;br/&gt;• &lt;b&gt;Cơ cấu đàn hồi &amp;amp; Cảm biến:&lt;/b&gt;&lt;br/&gt;  - Mỗi bàn đạp có cơ cấu thanh truyền nén lò xo tạo lực cản chân và tự hồi vị trí nhả&lt;br/&gt;  - Gá giữ &lt;b&gt;03 Biến trở xoay/tuyến tính (chiet ap tuyen tinh.stl)&lt;/b&gt; gắn tại trục quay chân bàn đạp" vertex="1">
+          <mxGeometry height="210" width="730" x="25" y="50" as="geometry" />
+        </mxCell>
+        <mxCell id="box_122" parent="grp_120" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#D1FAE5;strokeColor=#059669;fontColor=#064E3B;fontSize=12;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" value="&lt;b&gt;Đường Cáp Kết Nối Về Hộp Điều Khiển:&lt;/b&gt; 01 Cáp nhiều lõi bọc chống nhiễu (5 ruột: 3V3, GND, PR1_GPIO1, PR2_GPIO2, PR3_GPIO3) đi dọc khung buồng lái dưới sàn lên giắc &lt;b&gt;SPRINGBOARD (KF2EDGR-3.81-5P)&lt;/b&gt; phía sau Hộp điều khiển." vertex="1">
+          <mxGeometry height="95" width="730" x="25" y="280" as="geometry" />
+        </mxCell>
+        <mxCell id="edg_123" edge="1" parent="1" source="box_109" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#7C3AED;strokeWidth=2.5;startArrow=classic;startFill=1;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" target="box_113" value="Cáp 10 lõi (Motor 12V + Encoder)">
+          <mxGeometry relative="1" x="-0.2632" as="geometry">
+            <Array as="points">
+              <mxPoint x="430" y="640" />
+              <mxPoint x="1660" y="640" />
+              <mxPoint x="1660" y="220" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edg_124" edge="1" parent="1" source="box_119" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#CA8A04;strokeWidth=2.5;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" target="box_109" value="Cáp 7 lõi (H-Shifter)">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint y="982.5" />
+              <mxPoint y="560.0000000000002" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edg_125" edge="1" parent="1" source="box_122" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#059669;strokeWidth=2.5;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" target="box_109" value="Cáp 5 lõi (3 Bàn đạp)">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="840" y="982.5" />
+              <mxPoint x="840" y="560" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

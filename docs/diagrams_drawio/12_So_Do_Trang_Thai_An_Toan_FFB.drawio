@@ -1,0 +1,99 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" modified="2026-10-21T16:35:00.000Z" agent="Antigravity SimRacing Architect" version="24.7.0" type="device">
+  <diagram name="12. Trạng Thái An Toàn FFB" id="d12_safety_fsm">
+    <mxGraphModel dx="1450" dy="920" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1680" pageHeight="1080" math="0" shadow="1" background="#FFFFFF">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="hdr_101" value="&lt;div style='font-family:Inter,Segoe UI,Arial;font-size:18px;font-weight:bold;color:#38BDF8;'&gt;SƠ ĐỒ 12: SƠ ĐỒ MÁY TRẠNG THÁI AN TOÀN KÉP (DUAL-LAYER FFB SAFETY STATE MACHINE)&lt;/div&gt;&lt;div style='font-family:Inter,Segoe UI,Arial;font-size:12px;color:#CBD5E1;margin-top:4px;'&gt;Cơ chế bảo vệ 2 tầng độc lập: Máy trạng thái Phần cứng trên ESP32-S3 (ARM/DISARM) song hành với Máy trạng thái Phần mềm trên Unity 3D (HELD/ACTIVE)&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0F172A;strokeColor=#1E293B;fontColor=#F8FAFC;align=left;verticalAlign=middle;spacingLeft=24;arcSize=8;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="1600" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="grp_102" value="1. MÁY TRẠNG THÁI PHẦN CỨNG FFB TRÊN PCB MAINBOARD (ESP32-S3 ControlBoxS3.ino)" style="swimlane;whiteSpace=wrap;html=1;rounded=1;arcSize=5;fillColor=#FFFBEB;strokeColor=#D97706;fontColor=#B45309;fontStyle=1;fontSize=13;startSize=32;strokeWidth=2;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="40" y="105" width="820" height="930" as="geometry" />
+        </mxCell>
+        <mxCell id="box_103" value="&lt;b&gt;TRẠNG THÁI S0: BOOT &amp;amp; KHỞI TẠO AN TOÀN (POR / WDT RESET)&lt;/b&gt;&lt;br/&gt;• Kéo cứng &lt;code&gt;R_EN = LOW, L_EN = LOW, RPWM = 0, LPWM = 0&lt;/code&gt; ngay dòng đầu tiên của &lt;code&gt;setup()&lt;/code&gt;&lt;br/&gt;• Khởi tạo &lt;code&gt;armed = false&lt;/code&gt;, &lt;code&gt;centered = false&lt;/code&gt;, &lt;code&gt;applied = 0&lt;/code&gt;&lt;br/&gt;• Khi màn hình HMI vừa kết nối UART1 (&lt;code&gt;!synced&lt;/code&gt;), HMI tự động bắn lệnh &lt;code&gt;Rig::STOP&lt;/code&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#475569;fontColor=#0F172A;fontSize=12;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" vertex="1" parent="grp_102">
+          <mxGeometry x="40" y="55" width="740" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="box_104" value="&lt;b&gt;TRẠNG THÁI S1: CHƯA CĂN TÂM &amp;amp; KHÓA LỰC (DISARMED_UNCENTERED)&lt;/b&gt;&lt;br/&gt;• &lt;code&gt;centered == false&lt;/code&gt; | &lt;code&gt;armed == false&lt;/code&gt; | Motor ngắt hoàn toàn (Freewheel)&lt;br/&gt;• Vẫn đọc và gửi bình thường gói UDP Input V2 (Encoder, Pedals, Shifter) lên Unity @ 100Hz&lt;br/&gt;• Mọi lệnh &lt;code&gt;Rig::ARM&lt;/code&gt; ở trạng thái này đều bị từ chối (&lt;code&gt;commandResult = 1&lt;/code&gt;)" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#78350F;fontSize=12;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" vertex="1" parent="grp_102">
+          <mxGeometry x="40" y="200" width="740" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="box_105" value="&lt;b&gt;TRẠNG THÁI S2: ĐÃ CĂN TÂM &amp;amp; CHỜ KÍCH HOẠT (DISARMED_CENTERED / STANDBY)&lt;/b&gt;&lt;br/&gt;• &lt;code&gt;centered == true&lt;/code&gt; (Đã đặt &lt;code&gt;ticks = 0&lt;/code&gt;) | &lt;code&gt;armed == false&lt;/code&gt; | Motor vẫn khóa (&lt;code&gt;applied = 0&lt;/code&gt;)&lt;br/&gt;• Hiển thị &lt;b&gt;FFB LOCKED&lt;/b&gt; và &lt;b&gt;Center: 1&lt;/b&gt; trên màn hình cảm ứng HMI&lt;br/&gt;• Sẵn sàng nhận lệnh &lt;code&gt;Rig::ARM&lt;/code&gt; khi và chỉ khi thỏa mãn đồng thời 10 khóa liên động" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#1D4ED8;fontColor=#1E3A8A;fontSize=12;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" vertex="1" parent="grp_102">
+          <mxGeometry x="40" y="360" width="740" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="box_106" value="&lt;b&gt;TRẠNG THÁI S3: ĐANG CẤP LỰC PHẢN HỒI CHỦ ĐỘNG (FFB_ARMED_ACTIVE @ 1000 Hz)&lt;/b&gt;&lt;br/&gt;• &lt;code&gt;armed == true&lt;/code&gt; | Hiển thị &lt;b&gt;FFB ARMED&lt;/b&gt; trên màn hình HMI&lt;br/&gt;• Vòng lặp 1 ms tính &lt;code&gt;target = feedback.torque × MOTOR_SIGN × PWM_LIMIT / 1000&lt;/code&gt;&lt;br/&gt;• Giới hạn tốc độ tăng/giảm &lt;code&gt;±2 steps/ms&lt;/code&gt; (Slew-rate) và xuất PWM 20kHz + &lt;code&gt;R_EN/L_EN = HIGH&lt;/code&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#D1FAE5;strokeColor=#059669;fontColor=#064E3B;fontSize=12;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" vertex="1" parent="grp_102">
+          <mxGeometry x="40" y="540" width="460" height="155" as="geometry" />
+        </mxCell>
+        <mxCell id="box_107" value="&lt;b&gt;TRẠNG THÁI PHỤ S3b: NGẮT CHUYỂN MẠCH ĐẢO CHIỀU (ZERO-CROSSING DEADTIME)&lt;/b&gt;&lt;br/&gt;• Kích hoạt khi &lt;code&gt;(applied &amp;gt; 0 &amp;amp;&amp;amp; target &amp;lt; 0) || (applied &amp;lt; 0 &amp;amp;&amp;amp; target &amp;gt; 0)&lt;/code&gt;&lt;br/&gt;• Gọi &lt;code&gt;motorOff()&lt;/code&gt; tắt cả RPWM, LPWM, R_EN, L_EN về 0 trong tối thiểu 1ms trước khi cấp chiều ngược lại" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#EDE9FE;strokeColor=#7C3AED;fontColor=#4C1D95;fontSize=11;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" vertex="1" parent="grp_102">
+          <mxGeometry x="525" y="540" width="255" height="155" as="geometry" />
+        </mxCell>
+        <mxCell id="box_108" value="&lt;b&gt;CÁC ĐIỀU KIỆN CƯỠNG BỨC NGẮT LỰC TỨC THÌ (IMMEDIATE DISARM TRIP CONDITIONS → VỀ S2):&lt;/b&gt;&lt;br/&gt;1. Người lái bấm nút đỏ &lt;b&gt;[STOP FFB]&lt;/b&gt; trên màn hình HMI (&lt;code&gt;cmd == Rig::STOP&lt;/code&gt;)&lt;br/&gt;2. Mất gói UDP Feedback từ Unity quá &lt;b&gt;200 ms&lt;/b&gt; (&lt;code&gt;!gameAlive(now)&lt;/code&gt;) hoặc mất Link Ethernet W5500&lt;br/&gt;3. Mất khung Heartbeat từ màn hình HMI quá &lt;b&gt;500 ms&lt;/b&gt; (&lt;code&gt;!screenAlive(now)&lt;/code&gt;)&lt;br/&gt;4. Tắt công tắc khóa điện &lt;b&gt;Ignition OFF&lt;/b&gt; (&lt;code&gt;!(input.buttons &amp;amp; 1)&lt;/code&gt;) hoặc lỗi giao tiếp I2C &lt;b&gt;MCP23017&lt;/b&gt; (&lt;code&gt;!mcpOK&lt;/code&gt;)&lt;br/&gt;5. Xung đột cần số (2 công tắc số cùng đóng: &lt;code&gt;input.reserved[0] &amp;amp; 1&lt;/code&gt;)&lt;br/&gt;6. Góc quay vô lăng vượt giới hạn cứng &lt;b&gt;Hard Limit&lt;/b&gt; (&lt;code&gt;abs(readEncoder()) &amp;gt;= STEERING_HARD_LIMIT (3300)&lt;/code&gt;)&lt;br/&gt;&lt;i&gt;★ Đặc tính an toàn quan trọng: Khi điều kiện lỗi được khắc phục, hệ thống &lt;b&gt;KHÔNG TỰ ĐỘNG ARM LẠI&lt;/b&gt; (No Auto-Rearm).&lt;/i&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;fontColor=#7F1D1D;fontSize=11;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" vertex="1" parent="grp_102">
+          <mxGeometry x="40" y="740" width="740" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="edg_109" value="Hoàn tất setup()" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#475569;strokeWidth=2;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="grp_102" source="box_103" target="box_104">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edg_110" value="Giữ [CENTER] 0.7s&#10;(!armed &amp;&amp; speed &lt;= 1 km/h)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#059669;strokeWidth=2;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="grp_102" source="box_104" target="box_105">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edg_111" value="Giữ [ARM] 1.5s&#10;&amp; Đạt đủ 10 điều kiện an toàn" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#059669;strokeWidth=2.5;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="grp_102" source="box_105" target="box_106">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edg_112" value="Đảo dấu mô-men" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#7C3AED;strokeWidth=2;startArrow=classic;startFill=1;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="grp_102" source="box_106" target="box_107">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edg_113" value="Xảy ra bất kỳ sự cố nào (1..6)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#DC2626;strokeWidth=2.5;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="grp_102" source="box_106" target="box_108">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edg_114" value="disarm(): armed=false, motorOff()&#10;(Giữ nguyên centered=true, chờ ARM thủ công mới)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#DC2626;strokeWidth=2;dashed=1;dashPattern=6 4;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="grp_102" source="box_108" target="box_105">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="20" y="825" />
+              <mxPoint x="20" y="417" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="grp_115" value="2. MÁY TRẠNG THÁI KHÓA ĐIỀU KHIỂN PHẦN MỀM TRÊN UNITY 3D (RigConnection.cs)" style="swimlane;whiteSpace=wrap;html=1;rounded=1;arcSize=5;fillColor=#F5F3FF;strokeColor=#6D28D9;fontColor=#5B21B6;fontStyle=1;fontSize=13;startSize=32;strokeWidth=2;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="890" y="105" width="750" height="930" as="geometry" />
+        </mxCell>
+        <mxCell id="box_116" value="&lt;b&gt;TRẠNG THÁI U0: CHỜ KẾT NỐI PHẦN CỨNG (DISCONNECTED / LEASE EXPIRED)&lt;/b&gt;&lt;br/&gt;• Điều kiện: &lt;code&gt;remote == null || (Clock - lastPacket &amp;gt;= 0.25s)&lt;/code&gt;&lt;br/&gt;• Trạng thái: &lt;code&gt;Connected = false&lt;/code&gt;, &lt;code&gt;Held = true&lt;/code&gt;&lt;br/&gt;• Tác động: Gửi gói Feedback với &lt;code&gt;torque = 0, rumble = 0&lt;/code&gt; trước khi xóa &lt;code&gt;remote&lt;/code&gt;;&lt;br/&gt;  ép &lt;code&gt;Controls = RigSample.Held&lt;/code&gt; (Phanh = 100%, Côn = 100%, Ga = 0)&lt;br/&gt;• HUD hiển thị: &lt;i&gt;&quot;CHỜ RIG • Giữ phanh • Kiểm tra Ethernet và cổng 9999&quot;&lt;/i&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;fontColor=#7F1D1D;fontSize=11;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" vertex="1" parent="grp_115">
+          <mxGeometry x="40" y="55" width="670" height="145" as="geometry" />
+        </mxCell>
+        <mxCell id="box_117" value="&lt;b&gt;TRẠNG THÁI U1: ĐÃ KẾT NỐI NHƯNG TẠM KHÓA AN TOÀN (CONNECTED_HELD)&lt;/b&gt;&lt;br/&gt;• Điều kiện: Nhận gói V2 hợp lệ trong vòng 250ms (&lt;code&gt;Connected == true&lt;/code&gt;) nhưng &lt;code&gt;Held == true&lt;/code&gt;&lt;br/&gt;• Tác động: Xe trong game vẫn bị giữ phanh 100%, cắt côn 100%, &lt;b&gt;mô-men FFB gửi xuống S3 = 0&lt;/b&gt;&lt;br/&gt;• HUD hiển thị: &lt;i&gt;&quot;RIG TẠM KHÓA • Về N, nhả ga, giữ phanh rồi F9&quot;&lt;/i&gt;&lt;br/&gt;  (Hoặc &lt;i&gt;&quot;LỖI CẦN SỐ&quot;&lt;/i&gt; nếu &lt;code&gt;Raw.gearFault == true&lt;/code&gt;)" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#78350F;fontSize=11;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" vertex="1" parent="grp_115">
+          <mxGeometry x="40" y="260" width="670" height="145" as="geometry" />
+        </mxCell>
+        <mxCell id="box_118" value="&lt;b&gt;ĐIỀU KIỆN MỞ KHÓA BẰNG PHÍM F9 (RigConnection.Resume()):&lt;/b&gt;&lt;br/&gt;Phải thỏa mãn đồng thời 8 điều kiện khi người lái nhấn phím &lt;b&gt;F9&lt;/b&gt;:&lt;br/&gt;1. &lt;code&gt;Connected == true&lt;/code&gt; (Có gói mới &amp;lt; 250ms) | 2. &lt;code&gt;!Paused&lt;/code&gt; | 3. &lt;code&gt;Focused&lt;/code&gt; (Cửa sổ game đang chọn)&lt;br/&gt;4. &lt;code&gt;!Raw.gearFault&lt;/code&gt; | 5. &lt;code&gt;Raw.gear == 0&lt;/code&gt; (Số N) | 6. &lt;code&gt;Raw.throttle &amp;lt;= 0.03f&lt;/code&gt; (Nhả ga)&lt;br/&gt;7. &lt;code&gt;Raw.brake &amp;gt;= 0.50f&lt;/code&gt; (Đạp phanh trên 50%) | 8. &lt;code&gt;!Raw.starter &amp;amp;&amp;amp; VehicleSpeed() &amp;lt;= 1 km/h&lt;/code&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#1D4ED8;fontColor=#1E3A8A;fontSize=11;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" vertex="1" parent="grp_115">
+          <mxGeometry x="40" y="455" width="670" height="145" as="geometry" />
+        </mxCell>
+        <mxCell id="box_119" value="&lt;b&gt;TRẠNG THÁI U2: ĐIỀU KHIỂN CHỦ ĐỘNG &amp;amp; XUẤT FFB (ACTIVE_DRIVING)&lt;/b&gt;&lt;br/&gt;• &lt;code&gt;Held == false&lt;/code&gt; | &lt;code&gt;Controls&lt;/code&gt; truyền trực tiếp dữ liệu thật &lt;code&gt;Raw&lt;/code&gt; vào &lt;code&gt;VehicleController&lt;/code&gt;&lt;br/&gt;• Cho phép đề nổ động cơ, vào số, đạp ga và truyền mô-men FFB thực tế xuống ESP32-S3 @ 50Hz" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#D1FAE5;strokeColor=#059669;fontColor=#064E3B;fontSize=11;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" vertex="1" parent="grp_115">
+          <mxGeometry x="40" y="650" width="670" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="box_120" value="&lt;b&gt;CÁC SỰ KIỆN TỰ ĐỘNG ĐƯA VỀ TRẠNG THÁI KHÓA (Hold() → Held = true):&lt;/b&gt;&lt;br/&gt;• Mất gói UDP quá 250ms (&lt;code&gt;!Connected&lt;/code&gt;) hoặc lỗi gửi Socket (&lt;code&gt;SocketException&lt;/code&gt;)&lt;br/&gt;• Người chơi nhấn &lt;code&gt;Esc&lt;/code&gt; tạm dừng game (&lt;code&gt;SetPaused(true)&lt;/code&gt;) hoặc Alt-Tab mất tiêu điểm (&lt;code&gt;OnApplicationFocus(false)&lt;/code&gt;)&lt;br/&gt;• Phát hiện 2 công tắc số cùng đóng (&lt;code&gt;sample.gearFault == true&lt;/code&gt;)&lt;br/&gt;• Chuyển cảnh (&lt;code&gt;LoadDrive&lt;/code&gt;), Cứu hộ xe (&lt;code&gt;Recover&lt;/code&gt;), Hoàn thành chặng đua (&lt;code&gt;Finish&lt;/code&gt;), hoặc Lưu hiệu chỉnh" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FCE7F3;strokeColor=#DB2777;fontColor=#831843;fontSize=11;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" vertex="1" parent="grp_115">
+          <mxGeometry x="40" y="800" width="670" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="edg_121" value="Nhận gói UDP V2 hợp lệ&#10;(Thiết lập Lease 250ms)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#D97706;strokeWidth=2;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="grp_115" source="box_116" target="box_117">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edg_122" value="Quá 250ms không có gói mới" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#DC2626;strokeWidth=2;dashed=1;dashPattern=6 4;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="grp_115" source="box_117" target="box_116">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edg_123" value="Người lái nhấn phím [F9]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1D4ED8;strokeWidth=2;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="grp_115" source="box_117" target="box_118">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edg_124" value="Đạt đủ 8 điều kiện → Held = false" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#059669;strokeWidth=2.5;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="grp_115" source="box_118" target="box_119">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edg_125" value="Xảy ra sự kiện khóa" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#DB2777;strokeWidth=2;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="grp_115" source="box_119" target="box_120">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edg_126" value="Gọi Hold() &amp; gửi Torque=0" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#DC2626;strokeWidth=2;dashed=1;dashPattern=6 4;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="grp_115" source="box_120" target="box_117">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="730" y="857" />
+              <mxPoint x="730" y="332" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

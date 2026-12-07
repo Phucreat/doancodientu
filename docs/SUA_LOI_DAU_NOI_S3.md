@@ -8,7 +8,7 @@ Firmware cũ vẫn gọi `udp.parsePacket()` khi `udp.begin()` chưa thành côn
 
 Thêm log UART0 GPIO43/44 qua CH343, mã công đoạn lưu RTC, đọc VERSIONR W5500 ở 1 MHz và dò ACK I2C 0x20–0x27 lúc boot. Việc không nhận W5500 lúc boot hiện yêu cầu sửa dây và reset S3; không tự retry để tránh vòng reset.
 
-Kết quả thực tế:
+Kết quả giai đoạn trước khi nối bổ sung W5500 (lịch sử):
 
 - Trước sửa: 9 dòng Rebooting trong log, watchdog loopTask sau khoảng 3,6 giây.
 - Bản sửa thứ nhất: uptime tăng từ 14 đến 28 giây, không có watchdog trong cửa sổ đo.
@@ -47,7 +47,7 @@ Trên sơ đồ, RESET chân 18 của MCP package 28 chân được đánh dấu
 Tắt nguồn trước khi sửa. Kiểm tra tiếp:
 
 - VDD chân 9 → 3V3; VSS chân 10 → GND chung.
-- SCL chân 12 → S3 GPIO18; SDA chân 13 → S3 GPIO8.
+- SCL chân 12 → S3 GPIO8; SDA chân 13 → S3 GPIO18. Đây là dây thực tế người dùng xác nhận, ngược sơ đồ cũ; Config.h đã sửa và nạp theo mapping này.
 - A0/A1/A2 chân 15/16/17 → GND để dùng địa chỉ 0x20.
 - SDA và SCL cần pull-up ngoài, ví dụ khoảng 4,7 kΩ lên 3V3 nếu mạch chưa có. Không nhầm pull-up công tắc trong MCP với pull-up bus I2C.
 - Tụ 100 nF giữa VDD/GND gần IC theo thiết kế nguồn phù hợp.
@@ -66,6 +66,10 @@ Khi MCP=0, firmware cố ý ép ga=0, phanh/côn tối đa, N và ignition/start
 
 Không cần màn hình để gửi input, dùng IGNITION/START vật lý qua MCP. Nhưng FFB vẫn khóa do thiếu heartbeat/CENTER/ARM. Sơ đồ UART TFT cũ dùng TX/RX của UART0; firmware hiện dùng GPIO39/40 cho màn hình, GPIO43/44 dành cho CH343. Khi lắp màn hình, phải theo pinout hiện tại, không nối chồng vào đường USB debug.
 
+## Kiểm tra mới nhất sau đổi chân I2C
+
+Đã build thành công và nạp lại qua COM3 với SDA=18, SCL=8; esptool xác nhận hash. Log `i2c_swap_serial.log` từ uptime 41 đến 58 giây: `chip=1 ver=04 link=1 udp=1`, tx tăng 3940→5640, fail=0, không reboot trong cửa sổ đo. Tuy nhiên `i2c=00 mcp=0` vẫn còn. Chưa xác nhận RESET MCP đã được kéo lên; cần xử lý RESET/nguồn/pull-up và kiểm tra lại bus trước khi thử lái. Không xác nhận xe chạy được ở trạng thái này.
+
 ## Bằng chứng và bản sao lưu
 
 - `reports/hardware_debug/s3_serial_115200.log`: lỗi trước sửa.
@@ -73,6 +77,6 @@ Không cần màn hình để gửi input, dùng IGNITION/START vật lý qua MC
 - `reports/hardware_debug/fix2_compile.log`, `fix2_upload.log`: build/nạp thành công.
 - `reports/hardware_debug/before_fix/s3_first_1MiB.bin`: sao lưu 1 MiB đầu, bao phủ vùng ứng dụng bị ghi trong lần này; không phải bản sao toàn bộ flash 16 MiB.
 - Backup SHA256: `48CDB5406E282CCC76B807D92EC589A9789515E6028CA38EE6400D5BC7B9B5B6`.
-- App đã nạp SHA256: `91A37AE346230E263833191F1FFDCBB82E4FC9D0D5DB0F051A988F0B20276FB9`.
+- App giai đoạn fix2 SHA256 (trước lần đổi I2C): `91A37AE346230E263833191F1FFDCBB82E4FC9D0D5DB0F051A988F0B20276FB9`.
 
 Nguồn: [MCP23017 RESET phải được bias ngoài](https://ww1.microchip.com/downloads/aemDocuments/documents/APID/ProductDocuments/DataSheets/MCP23017-Data-Sheet-DS20001952.pdf), [W5500 VERSIONR tại 0x0039 phải là 0x04](https://docs.wiznet.io/assets/files/W5500_ds_v110e-226ffec190c588b69f88d629789585e1.pdf).

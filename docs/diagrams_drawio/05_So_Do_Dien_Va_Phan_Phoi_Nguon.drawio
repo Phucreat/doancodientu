@@ -1,0 +1,129 @@
+<mxfile host="app.diagrams.net" agent="Antigravity SimRacing Architect">
+  <diagram name="05. Điện &amp; Phân Phối Nguồn" id="d05_power">
+    <mxGraphModel dx="2154" dy="1271" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1650" pageHeight="1020" background="#FFFFFF" math="0" shadow="1">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="hdr_101" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0F172A;strokeColor=#1E293B;fontColor=#F8FAFC;align=left;verticalAlign=middle;spacingLeft=24;arcSize=8;shadow=1;" value="&lt;div style=&#39;font-family:Inter,Segoe UI,Arial;font-size:18px;font-weight:bold;color:#38BDF8;&#39;&gt;SƠ ĐỒ 05: SƠ ĐỒ ĐIỆN VÀ PHÂN PHỐI NGUỒN (ELECTRICAL &amp; POWER DISTRIBUTION DIAGRAM)&lt;/div&gt;&lt;div style=&#39;font-family:Inter,Segoe UI,Arial;font-size:12px;color:#CBD5E1;margin-top:4px;&#39;&gt;Phân tách miền nguồn Động lực dòng cao (12V DC) và miền nguồn Logic/Điều khiển (5.0V Buck LM2596 &amp; 3.3V LDO) kèm các thiết kế bảo vệ an toàn&lt;/div&gt;" vertex="1">
+          <mxGeometry height="65" width="1570" x="40" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="grp_102" parent="1" style="swimlane;whiteSpace=wrap;html=1;rounded=1;arcSize=5;fillColor=#FEF2F2;strokeColor=#DC2626;fontColor=#991B1B;fontStyle=1;fontSize=13;startSize=32;strokeWidth=2;shadow=0;" value="1. NGUỒN CẤP ĐẦU VÀO &amp; BẢO VỆ SƠ CẤP" vertex="1">
+          <mxGeometry height="840" width="330" x="40" y="110" as="geometry" />
+        </mxCell>
+        <mxCell id="box_103" parent="grp_102" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;fontColor=#7F1D1D;fontSize=12;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" value="&lt;b&gt;Bộ Nguồn Xung AC-DC (PSU 12V)&lt;/b&gt;&lt;br/&gt;• Điện áp ngõ vào: 220V AC 50Hz&lt;br/&gt;• Điện áp ngõ ra: &lt;b&gt;12V DC (15A–20A)&lt;/b&gt;&lt;br/&gt;• Cấp qua giắc &lt;b&gt;POWER-JACK&lt;/b&gt; trên PCB" vertex="1">
+          <mxGeometry height="95" width="280" x="25" y="60" as="geometry" />
+        </mxCell>
+        <mxCell id="box_104" parent="grp_102" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FECACA;strokeColor=#B91C1C;fontColor=#7F1D1D;fontSize=12;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" value="&lt;b&gt;Công Tắc Nguồn Chính (SW_POWER)&lt;/b&gt;&lt;br/&gt;• Mã linh kiện: &lt;b&gt;KCD1-101&lt;/b&gt; trên PCB&lt;br/&gt;• Đóng/cắt đường &lt;b&gt;12V-IN → 12V&lt;/b&gt;&lt;br/&gt;• Kết hợp Cầu chì bảo vệ quá dòng &amp;&lt;br/&gt;  Nút dừng khẩn cấp E-Stop vật lý" vertex="1">
+          <mxGeometry height="110" width="280" x="25" y="195" as="geometry" />
+        </mxCell>
+        <mxCell id="box_105" parent="grp_102" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#E2E8F0;strokeColor=#334155;fontColor=#0F172A;fontSize=12;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" value="&lt;b&gt;ĐIỂM NỐI MASS HÌNH SAO (STAR GND)&lt;/b&gt;&lt;br/&gt;• Đường Mass công suất (Motor/BTS7960)&lt;br/&gt;  đi dây tiết diện lớn riêng biệt&lt;br/&gt;• Quy về điểm GND chung tại tụ lọc nguồn&lt;br/&gt;  để chống nhiễu xung PWM sang ADC/I2C" vertex="1">
+          <mxGeometry height="130" width="280" x="25" y="660" as="geometry" />
+        </mxCell>
+        <mxCell id="grp_106" parent="1" style="swimlane;whiteSpace=wrap;html=1;rounded=1;arcSize=5;fillColor=#FFFBEB;strokeColor=#D97706;fontColor=#B45309;fontStyle=1;fontSize=13;startSize=32;strokeWidth=2;shadow=0;" value="2. PHÂN PHỐI NGUỒN TRÊN PCB MAINBOARD (TRONG HỘP ĐIỀU KHIỂN)" vertex="1">
+          <mxGeometry height="840" width="580" x="420" y="110" as="geometry" />
+        </mxCell>
+        <mxCell id="box_107" parent="grp_106" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;fontColor=#991B1B;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" value="&lt;b&gt;ĐƯỜNG NGUỒN ĐỘNG LỰC +12V DC (HIGH-CURRENT RAIL)&lt;/b&gt;&lt;br/&gt;Đi đường mạch đồng rộng (Power Trace) trực tiếp tới giắc STEERINGWHEEL (Chân 10) &amp; đầu vào LM2596" vertex="1">
+          <mxGeometry height="75" width="530" x="25" y="55" as="geometry" />
+        </mxCell>
+        <mxCell id="box_108" parent="grp_106" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFEDD5;strokeColor=#EA580C;fontColor=#7C2D12;fontSize=12;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" value="&lt;b&gt;Module Hạ Áp Xung LM2596 (Adjustable Buck Converter)&lt;/b&gt;&lt;br/&gt;• Ngõ vào: &lt;b&gt;IN+ (12V), IN- (GND)&lt;/b&gt; | Ngõ ra: &lt;b&gt;OUT+ (+5.0V chuẩn), OUT- (GND)&lt;/b&gt;&lt;br/&gt;• Hiệu chỉnh biến trở đạt đúng 5.0V trước khi cắm ESP32-S3 và màn hình HMI&lt;br/&gt;• Mạch chỉ thị: &lt;b&gt;R1 (220Ω) + LED1 (LED xanh 90°)&lt;/b&gt; báo có nguồn 5V" vertex="1">
+          <mxGeometry height="105" width="530" x="25" y="165" as="geometry" />
+        </mxCell>
+        <mxCell id="box_109" parent="grp_106" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#78350F;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" value="&lt;b&gt;ĐƯỜNG NGUỒN +5.0V DC ỔN ÁP (5V REGULATED RAIL)&lt;/b&gt;&lt;br/&gt;Cấp cho: Chân 5V0 (Pin 21) ESP32-S3 | Chân 1 (5V) giắc UARTTFT | Chân 7 (5V) giắc STEERINGWHEEL" vertex="1">
+          <mxGeometry height="75" width="530" x="25" y="300" as="geometry" />
+        </mxCell>
+        <mxCell id="box_110" parent="grp_106" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontColor=#1E293B;fontSize=12;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" value="&lt;b&gt;Nguồn Cổng USB-UART CH343 (5V USB PC)&lt;/b&gt;&lt;br/&gt;• Chỉ dùng khi nạp code / đọc log chẩn đoán Serial0 (GPIO43/44)&lt;br/&gt;• &lt;i&gt;Lưu ý an toàn:&lt;/i&gt; Tránh đấu xung đột trực tiếp 5V USB và 5V Buck nếu devkit không có diode cách ly" vertex="1">
+          <mxGeometry height="85" width="530" x="25" y="405" as="geometry" />
+        </mxCell>
+        <mxCell id="box_111" parent="grp_106" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;fontColor=#1E3A8A;fontSize=12;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" value="&lt;b&gt;Bộ Ổn Áp Tuyến Tính Nội Bộ 3.3V LDO (Trên Module ESP32-S3)&lt;/b&gt;&lt;br/&gt;• Hạ áp từ 5V xuống &lt;b&gt;+3.3V Logic&lt;/b&gt; (Chân 3V3 Pin 1 &amp;amp; Pin 2 của ESP32-S3)&lt;br/&gt;• Cấp nguồn chuẩn tham chiếu cho toàn bộ vi mạch logic, ADC và giao tiếp I2C/SPI" vertex="1">
+          <mxGeometry height="85" width="530" x="25" y="525" as="geometry" />
+        </mxCell>
+        <mxCell id="box_112" parent="grp_106" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#E0F2FE;strokeColor=#0284C7;fontColor=#0C4A6E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" value="&lt;b&gt;ĐƯỜNG NGUỒN LOGIC +3.3V DC (3V3 LOGIC &amp;amp; ANALOG REF RAIL)&lt;/b&gt;&lt;br/&gt;Cấp cho: MCP23017 | W5500 | Logic BTS7960 | 3 Biến trở Bàn đạp | Joystick | Pull-up" vertex="1">
+          <mxGeometry height="75" width="530" x="25" y="640" as="geometry" />
+        </mxCell>
+        <mxCell id="box_113" parent="grp_106" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;fontColor=#064E3B;fontSize=11;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" value="&lt;b&gt;Thiết Kế Điện Trở Định Thiên &amp;amp; Lọc Nhiễu Bắt Buộc:&lt;/b&gt;&lt;br/&gt;• &lt;b&gt;MCP23017:&lt;/b&gt; Điện trở 10kΩ kéo chân RESET# (Pin 18) lên 3.3V + Tụ lọc 100nF sát VDD/VSS + Pull-up I2C 4.7kΩ&lt;br/&gt;• &lt;b&gt;BTS7960:&lt;/b&gt; Điện trở Pull-down 10kΩ tại R_EN/L_EN xuống GND để khóa cứng motor khi ESP32-S3 đang Reset/Boot" vertex="1">
+          <mxGeometry height="80" width="530" x="25" y="740" as="geometry" />
+        </mxCell>
+        <mxCell id="grp_114" parent="1" style="swimlane;whiteSpace=wrap;html=1;rounded=1;arcSize=5;fillColor=#F8FAFC;strokeColor=#475569;fontColor=#0F172A;fontStyle=1;fontSize=13;startSize=32;strokeWidth=2;shadow=0;" value="3. CÁC PHỤ TẢI TIÊU THỤ THEO CẤP ĐIỆN ÁP (POWER LOADS)" vertex="1">
+          <mxGeometry height="840" width="560" x="1050" y="110" as="geometry" />
+        </mxCell>
+        <mxCell id="box_115" parent="grp_114" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;fontColor=#7F1D1D;fontSize=12;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" value="&lt;b&gt;PHỤ TẢI 12V DC (CÔNG SUẤT LỚN)&lt;/b&gt;&lt;br/&gt;• &lt;b&gt;Mạch Cầu H Kép BTS7960 (U9):&lt;/b&gt; Chân B+ (12V), B- (GND)&lt;br/&gt;• &lt;b&gt;Động Cơ Phản Hồi Lực RS775 (U7):&lt;/b&gt; Nhận áp băm xung PWM qua M+ / M- (Dòng đỉnh giới hạn qua PWM_LIMIT = 40/255 khi commissioning)" vertex="1">
+          <mxGeometry height="110" width="510" x="25" y="55" as="geometry" />
+        </mxCell>
+        <mxCell id="box_116" parent="grp_114" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#78350F;fontSize=12;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" value="&lt;b&gt;PHỤ TẢI 5.0V DC — CỤM MÀN HÌNH PCB HMI BOARD&lt;/b&gt;&lt;br/&gt;• Cấp qua giắc &lt;b&gt;UARTTFT (WF-PH2.0-4PA1)&lt;/b&gt; → Chân 5V/VIN của ESP32-WROOM32&lt;br/&gt;• Nuôi chip ESP32-WROOM32, màn hình TFT ILI9341 2.8&quot;, đèn nền (BL GPIO21) &amp;amp; XPT2046" vertex="1">
+          <mxGeometry height="95" width="510" x="25" y="195" as="geometry" />
+        </mxCell>
+        <mxCell id="box_117" parent="grp_114" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#78350F;fontSize=12;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" value="&lt;b&gt;PHỤ TẢI 5.0V DC — ENCODER QUANG HỌC VÔ LĂNG&lt;/b&gt;&lt;br/&gt;• &lt;b&gt;Encoder E38S6G5-600B-G24N:&lt;/b&gt; Nhận nguồn nuôi 5V &amp;amp; GND từ giắc STEERINGWHEEL&lt;br/&gt;• &lt;i&gt;Lưu ý mức logic:&lt;/i&gt; Ngõ ra A/B (NPN Open-Collector) kéo lên &lt;b&gt;3.3V&lt;/b&gt; (hoặc qua mạch chia áp) để đảm bảo an toàn tuyệt đối cho chân GPIO15/16 của ESP32-S3" vertex="1">
+          <mxGeometry height="105" width="510" x="25" y="315" as="geometry" />
+        </mxCell>
+        <mxCell id="box_118" parent="grp_114" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#E0F2FE;strokeColor=#0284C7;fontColor=#0C4A6E;fontSize=12;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" value="&lt;b&gt;PHỤ TẢI 3.3V DC — VI MẠCH GIAO TIẾP &amp;amp; LOGIC TRÊN MAINBOARD&lt;/b&gt;&lt;br/&gt;• &lt;b&gt;Module Ethernet W5500:&lt;/b&gt; Cấp 3.3V &amp;amp; GND (Chân 1, 2 giắc XH2.54-8P)&lt;br/&gt;• &lt;b&gt;IC Mở rộng MCP23017-E/SP:&lt;/b&gt; VDD (Pin 9 = 3.3V), VSS (Pin 10 = GND), RESET# kéo lên 3.3V&lt;br/&gt;• &lt;b&gt;Khối Logic BTS7960 (U9):&lt;/b&gt; VCC Logic = 3.3V, GND" vertex="1">
+          <mxGeometry height="115" width="510" x="25" y="450" as="geometry" />
+        </mxCell>
+        <mxCell id="box_119" parent="grp_114" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#E0F2FE;strokeColor=#0284C7;fontColor=#0C4A6E;fontSize=12;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" value="&lt;b&gt;PHỤ TẢI 3.3V DC — CẢM BIẾN ANALOG NGOẠI VI&lt;/b&gt;&lt;br/&gt;• &lt;b&gt;3 Biến trở Bàn đạp (SPRINGBOARD 5P):&lt;/b&gt; PR1, PR2, PR3 nối giữa 3.3V và GND; chân chạy về ADC GPIO1, 2, 3 (Điện áp 0 → 3.3V)&lt;br/&gt;• &lt;b&gt;Module Joystick Camera (XH2.54-5P):&lt;/b&gt; Cấp 3.3V &amp;amp; GND; ngõ ra X/Y về ADC GPIO4, 5" vertex="1">
+          <mxGeometry height="115" width="510" x="25" y="595" as="geometry" />
+        </mxCell>
+        <mxCell id="box_120" parent="grp_114" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#475569;fontColor=#0F172A;fontSize=12;align=left;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" value="&lt;b&gt;MẠCH CÔNG TẮC ĐÓNG XUỐNG MASS (ACTIVE-LOW SWITCHES)&lt;/b&gt;&lt;br/&gt;• &lt;b&gt;6 Công tắc Cần số (PANDEMIC 7P)&lt;/b&gt; &amp;amp; &lt;b&gt;10 Công tắc Buồng lái (CONTROLBOX 11P):&lt;/b&gt;&lt;br/&gt;  Sử dụng điện trở kéo lên (Internal Pull-up 3.3V) trong MCP23017, khi đóng sẽ nối xuống GND" vertex="1">
+          <mxGeometry height="85" width="510" x="25" y="735" as="geometry" />
+        </mxCell>
+        <mxCell id="edg_121" edge="1" parent="1" source="box_103" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#DC2626;strokeWidth=3;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" target="box_104" value="12V-IN">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edg_122" edge="1" parent="1" source="box_104" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#DC2626;strokeWidth=3;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" target="box_107" value="12V Switched">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="400" y="390" />
+              <mxPoint x="400" y="202.5" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edg_123" edge="1" parent="1" source="box_107" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#DC2626;strokeWidth=2.5;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" target="box_108" value="12V Input">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edg_124" edge="1" parent="1" source="box_107" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#DC2626;strokeWidth=3;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" target="box_115" value="Đường động lực 12V DC">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edg_125" edge="1" parent="1" source="box_108" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#D97706;strokeWidth=2.5;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" target="box_109" value="+5.0V DC Regulated">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edg_126" edge="1" parent="1" source="box_109" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#D97706;strokeWidth=2;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" target="box_111" value="Cấp vào 5V0 (Pin 21 S3)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edg_127" edge="1" parent="1" source="box_110" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#64748B;strokeWidth=2;dashed=1;dashPattern=6 4;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" target="box_111" value="5V USB (Khi Debug)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edg_128" edge="1" parent="1" source="box_109" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#D97706;strokeWidth=2;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" target="box_116" value="+5V qua giắc UARTTFT">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1020" y="447.5" />
+              <mxPoint x="1020" y="352.5" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edg_129" edge="1" parent="1" source="box_109" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#D97706;strokeWidth=2;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" target="box_117" value="+5V qua giắc STEERINGWHEEL">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edg_130" edge="1" parent="1" source="box_111" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0284C7;strokeWidth=2.5;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" target="box_112" value="+3.3V DC Logic">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edg_131" edge="1" parent="1" source="box_112" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0284C7;strokeWidth=2;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" target="box_118" value="+3.3V Board IC">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1010" y="787.5" />
+              <mxPoint x="1010" y="617.5" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edg_132" edge="1" parent="1" source="box_112" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0284C7;strokeWidth=2;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" target="box_119" value="+3.3V Analog Ref">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edg_133" edge="1" parent="1" source="box_120" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#475569;strokeWidth=2;dashed=1;dashPattern=6 4;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" target="box_105" value="Return GND">
+          <mxGeometry relative="1" x="0.1717" as="geometry">
+            <Array as="points">
+              <mxPoint x="1330" y="970" />
+              <mxPoint x="205" y="970" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

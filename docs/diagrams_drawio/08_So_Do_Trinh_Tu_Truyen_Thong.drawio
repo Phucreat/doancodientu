@@ -1,0 +1,188 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" modified="2026-10-21T16:35:00.000Z" agent="Antigravity SimRacing Architect" version="24.7.0" type="device">
+  <diagram name="08. Trình Tự Truyền Thông" id="d08_sequence">
+    <mxGraphModel dx="1450" dy="920" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1680" pageHeight="1140" math="0" shadow="1" background="#FFFFFF">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="hdr_101" value="&lt;div style='font-family:Inter,Segoe UI,Arial;font-size:18px;font-weight:bold;color:#38BDF8;'&gt;SƠ ĐỒ 08: SƠ ĐỒ TRÌNH TỰ TRUYỀN THÔNG ĐA TÁC NHÂN (COMMUNICATION SEQUENCE DIAGRAM)&lt;/div&gt;&lt;div style='font-family:Inter,Segoe UI,Arial;font-size:12px;color:#CBD5E1;margin-top:4px;'&gt;Trình tự khởi tạo, đồng bộ UART1 (A5 5A + CRC16), truyền nhận UDP 9999 (Input 100Hz / Feedback 50Hz), mở khóa F9, ARM FFB và ngắt an toàn khi mất kết nối&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0F172A;strokeColor=#1E293B;fontColor=#F8FAFC;align=left;verticalAlign=middle;spacingLeft=24;arcSize=8;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="1600" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="box_102" value="&lt;b&gt;NGƯỜI LÁI &amp;amp; CẢM BIẾN&lt;/b&gt;&lt;br/&gt;(Driver, Pedals, Shifter,&lt;br/&gt;Encoder, Touch, Phím F9)" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#E0F2FE;strokeColor=#0284C7;fontColor=#0C4A6E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" vertex="1" parent="1">
+          <mxGeometry x="60" y="105" width="290" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="pedg_103" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0284C7;strokeWidth=2;dashed=1;dashPattern=6 4;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="205" y="170" as="sourcePoint" />
+            <mxPoint x="205" y="1090" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="box_104" value="&lt;b&gt;PCB HMI BOARD&lt;/b&gt;&lt;br/&gt;(ESP32-WROOM32 + TFT)&lt;br/&gt;&lt;i&gt;TouchscreenWroom.ino&lt;/i&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#D1FAE5;strokeColor=#059669;fontColor=#064E3B;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" vertex="1" parent="1">
+          <mxGeometry x="470" y="105" width="290" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="pedg_105" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#059669;strokeWidth=2;dashed=1;dashPattern=6 4;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="615" y="170" as="sourcePoint" />
+            <mxPoint x="615" y="1090" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="box_106" value="&lt;b&gt;PCB MAINBOARD&lt;/b&gt;&lt;br/&gt;(ESP32-S3 + W5500 + BTS7960)&lt;br/&gt;&lt;i&gt;ControlBoxS3.ino (192.168.1.150)&lt;/i&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#1D4ED8;fontColor=#1E3A8A;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" vertex="1" parent="1">
+          <mxGeometry x="880" y="105" width="290" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="pedg_107" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1D4ED8;strokeWidth=2;dashed=1;dashPattern=6 4;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1025" y="170" as="sourcePoint" />
+            <mxPoint x="1025" y="1090" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="box_108" value="&lt;b&gt;PHẦN MỀM UNITY 3D&lt;/b&gt;&lt;br/&gt;(RigConnection + VehicleController)&lt;br/&gt;&lt;i&gt;PC (192.168.1.100 : 9999)&lt;/i&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#EDE9FE;strokeColor=#6D28D9;fontColor=#4C1D95;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" vertex="1" parent="1">
+          <mxGeometry x="1310" y="105" width="290" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="pedg_109" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6D28D9;strokeWidth=2;dashed=1;dashPattern=6 4;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1455" y="170" as="sourcePoint" />
+            <mxPoint x="1455" y="1090" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="box_110" value="&lt;b&gt;PHA 1: KHỞI ĐỘNG &amp;amp; ĐỒNG BỘ BAN ĐẦU (INITIALIZATION &amp;amp; SAFE LOCK)&lt;/b&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#94A3B8;fontColor=#0F172A;fontSize=11;align=center;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="185" width="1600" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="pedg_111" value="1. UART1 115200: Gửi khung DASHBOARD (Type=3, 39B payload + CRC16) @ 20 Hz" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#059669;strokeWidth=2;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1025" y="225" as="sourcePoint" />
+            <mxPoint x="615" y="225" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pedg_112" value="2. Khi vừa nhận Dashboard lần đầu (!synced): Chủ động gửi COMMAND STOP (cmd=5) khóa Motor" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#DC2626;strokeWidth=2;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="615" y="255" as="sourcePoint" />
+            <mxPoint x="1025" y="255" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pedg_113" value="3. Duy trì gửi HEARTBEAT (Type=1, len=0) mỗi 100 ms (10 Hz) khi boxAlive &lt; 500ms" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#059669;strokeWidth=2;dashed=1;dashPattern=6 4;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="615" y="285" as="sourcePoint" />
+            <mxPoint x="1025" y="285" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pedg_114" value="4. W5500 UDP 9999: Phát liên tục gói INPUT V2 (Magic 0x5349, 28 Bytes) mỗi 10 ms (100 Hz)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1D4ED8;strokeWidth=2.5;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1025" y="315" as="sourcePoint" />
+            <mxPoint x="1455" y="315" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="box_115" value="Unity khởi tạo: &lt;b&gt;Held = true&lt;/b&gt; (Xe giữ phanh, khóa ga)" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#78350F;fontSize=11;align=center;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" vertex="1" parent="1">
+          <mxGeometry x="1320" y="330" width="270" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="box_116" value="&lt;b&gt;PHA 2: CĂN TÂM VÔ LĂNG (CENTER) &amp;amp; MỞ KHÓA BUỒNG LÁI TRONG UNITY (F9 RESUME)&lt;/b&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#94A3B8;fontColor=#0F172A;fontSize=11;align=center;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="375" width="1600" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="pedg_117" value="5. Đặt thẳng vô lăng + Nhấn giữ nút cảm ứng [CENTER hold] &gt;= 700 ms" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0284C7;strokeWidth=2;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="205" y="415" as="sourcePoint" />
+            <mxPoint x="615" y="415" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pedg_118" value="6. UART1 COMMAND (Type=2, seq=N, cmd=3: CENTER) — Tự động Retry mỗi 120ms nếu chưa ACK" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#D97706;strokeWidth=2;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="615" y="445" as="sourcePoint" />
+            <mxPoint x="1025" y="445" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pedg_119" value="7. Kiểm tra (!armed &amp;&amp; speed&lt;=1 km/h) → Đặt ticks=0, centered=true → Trả DASHBOARD (ack=N, result=0)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#059669;strokeWidth=2;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1025" y="475" as="sourcePoint" />
+            <mxPoint x="615" y="475" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pedg_120" value="8. Về số N (gear=0), nhả ga (&lt;=3%), đạp phanh (&gt;=50%), nhả nút đề (!starter)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0284C7;strokeWidth=2;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="205" y="510" as="sourcePoint" />
+            <mxPoint x="1025" y="510" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pedg_121" value="9. Gói UDP INPUT V2 (28B) phản ánh trạng thái an toàn (Raw.Ready == true)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1D4ED8;strokeWidth=2;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1025" y="540" as="sourcePoint" />
+            <mxPoint x="1455" y="540" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pedg_122" value="10. Người lái nhấn phím [F9] trên PC → RigConnection.Resume() đặt Held = false → Bắt đầu phiên lái" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6D28D9;strokeWidth=2.5;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="205" y="570" as="sourcePoint" />
+            <mxPoint x="1455" y="570" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="box_123" value="&lt;b&gt;PHA 3: VÒNG LẶP LÁI THỜI GIAN THỰC, TELEMETRY &amp;amp; KÍCH HOẠT PHẢN HỒI LỰC (ARM FFB)&lt;/b&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#94A3B8;fontColor=#0F172A;fontSize=11;align=center;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="600" width="1600" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="pedg_124" value="11. Bật công tắc IGNITION (GPA6) + Nhấn START (GPA7 hoặc cảm ứng HMI tạo xung 250ms)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0284C7;strokeWidth=2;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="205" y="640" as="sourcePoint" />
+            <mxPoint x="1025" y="640" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pedg_125" value="12. UDP INPUT V2 @ 100Hz: Gửi Steer, Throttle, Brake, Clutch, Gear (1..5/R), Lights, Wipers, Horn" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1D4ED8;strokeWidth=2.5;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1025" y="670" as="sourcePoint" />
+            <mxPoint x="1455" y="670" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pedg_126" value="13. UDP FEEDBACK (Magic 0x4642, 16 Bytes) @ 50Hz (mỗi 20ms): Torque, Speed10, RPM, Gear, Fuel, Flags, Seq" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#7C3AED;strokeWidth=2.5;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1455" y="705" as="sourcePoint" />
+            <mxPoint x="1025" y="705" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pedg_127" value="14. UART1 DASHBOARD (39B) @ 20Hz: Cập nhật đồng hồ km/h, thanh RPM, Số, Xăng, Đèn báo lên TFT 2.8&quot;" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#059669;strokeWidth=2;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1025" y="735" as="sourcePoint" />
+            <mxPoint x="615" y="735" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pedg_128" value="15. Nhấn giữ nút cảm ứng [ARM hold] &gt;= 1500 ms để cho phép xuất lực FFB" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0284C7;strokeWidth=2;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="205" y="770" as="sourcePoint" />
+            <mxPoint x="615" y="770" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pedg_129" value="16. UART1 COMMAND (Type=2, seq=M, cmd=4: ARM)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#D97706;strokeWidth=2;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="615" y="800" as="sourcePoint" />
+            <mxPoint x="1025" y="800" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="box_130" value="S3 xác thực đủ 10 điều kiện an toàn → &lt;b&gt;armed = true&lt;/b&gt; → Xuất PWM 20kHz (1000 Hz loop) ra BTS7960" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#EDE9FE;strokeColor=#7C3AED;fontColor=#4C1D95;fontSize=11;align=center;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" vertex="1" parent="1">
+          <mxGeometry x="865" y="815" width="320" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="pedg_131" value="17. Động cơ RS775 truyền lực cản/trả lái qua đai răng 10T:42T lên vành vô lăng người lái" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#7C3AED;strokeWidth=2.5;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1025" y="865" as="sourcePoint" />
+            <mxPoint x="205" y="865" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="box_132" value="&lt;b&gt;PHA 4: XỬ LÝ SỰ CỐ ĐỨT CÁP / TIMEOUT / DỪNG KHẨN CẤP (FAIL-SAFE DISARM)&lt;/b&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FEF2F2;strokeColor=#DC2626;fontColor=#991B1B;fontSize=11;align=center;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="895" width="1600" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="pedg_133" value="18a. [Sự cố 1] Tạm dừng game (Esc) / Mất tiêu điểm cửa sổ / Đứt cáp LAN (&gt; 200ms không có Feedback)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#DC2626;strokeWidth=2;dashed=1;dashPattern=6 4;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1455" y="940" as="sourcePoint" />
+            <mxPoint x="1025" y="940" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pedg_134" value="18b. [Sự cố 2] Người lái bấm [STOP FFB] hoặc đứt dây UART màn hình (&gt; 500ms mất Heartbeat)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#DC2626;strokeWidth=2;dashed=1;dashPattern=6 4;startArrow=none;endArrow=classic;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="615" y="975" as="sourcePoint" />
+            <mxPoint x="1025" y="975" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="box_135" value="&lt;b&gt;Mainboard S3 gọi disarm() TỨC THÌ:&lt;/b&gt;&lt;br/&gt;armed=false, RPWM=0, LPWM=0, R_EN=LOW, L_EN=LOW.&lt;br/&gt;Khi có mạng lại KHÔNG tự ARM (Phải giữ ARM 1.5s lại)." style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;fontColor=#7F1D1D;fontSize=11;align=center;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" vertex="1" parent="1">
+          <mxGeometry x="860" y="995" width="330" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="box_136" value="&lt;b&gt;Unity gọi Hold() TỨC THÌ:&lt;/b&gt;&lt;br/&gt;Held=true, Gửi Torque=0, Ép Phanh=100%, Côn=100%.&lt;br/&gt;Khi nối lại phải về N + giữ phanh + nhấn F9." style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;fontColor=#7F1D1D;fontSize=11;align=center;verticalAlign=middle;strokeWidth=1.5;shadow=1;spacing=6;" vertex="1" parent="1">
+          <mxGeometry x="1300" y="995" width="310" height="65" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
